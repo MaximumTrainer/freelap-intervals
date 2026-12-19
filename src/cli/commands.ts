@@ -26,6 +26,7 @@ const USAGE = [
   '        --force                         bypass the content-hash short-circuit',
   '        --replace-overlapping           replace the activity\'s own intervals where a rep overlaps them',
   '  verify <session-id>                   re-check a synced session against intervals.icu',
+  '  unsync <activity-id>                  take every Freelap rep and the block back off an activity',
 ].join('\n')
 
 const OK = 0
@@ -47,6 +48,8 @@ export async function runCommand(argv: readonly string[], deps: CliDependencies)
         return await push(rest, deps)
       case 'verify':
         return await verify(rest, deps)
+      case 'unsync':
+        return await unsync(rest, deps)
       default:
         deps.out(USAGE)
         return FAILED
@@ -67,6 +70,18 @@ async function importCsv(args: readonly string[], deps: CliDependencies): Promis
     deps.out(`Imported ${sessions.length} ${plural(sessions.length, 'session')} from ${path}`)
     for (const session of sessions) deps.out(`  ${describeSession(session)}`)
   }
+
+  return OK
+}
+
+async function unsync(args: readonly string[], deps: CliDependencies): Promise<number> {
+  const outcome = await deps.app.unsync(required(args[0], 'an activity id'))
+
+  deps.out(
+    `Removed ${outcome.intervalsRemoved} Freelap ${plural(outcome.intervalsRemoved, 'interval')} and the Freelap `
+      + `block from activity ${outcome.activityId}`,
+  )
+  deps.out(`  it no longer belongs to ${outcome.sourceIds.join(', ')}`)
 
   return OK
 }

@@ -5,6 +5,7 @@ import {
   extractFreelapBlock,
   renderFreelapBlock,
   renderFreelapBlockFor,
+  withoutFreelapBlock,
 } from '~/domain/description-block'
 import { externalIdForAll, freelapSessionIdsIn } from '~/domain/freelap-link'
 import { intervalNameFor, isFreelapInterval } from '~/domain/interval-naming'
@@ -111,6 +112,22 @@ describe('applyFreelapBlock', () => {
     const once = applyFreelapBlock('Notes.', block)
 
     expect(applyFreelapBlock(once, block)).toBe(once)
+  })
+})
+
+describe('withoutFreelapBlock', () => {
+  it('takes the block out and closes the gap it leaves in the athlete text', () => {
+    const existing = `Before.\n\n<!-- freelap:start -->\nold\n<!-- freelap:end -->\n\nAfter.`
+
+    expect(withoutFreelapBlock(existing)).toBe('Before.\n\nAfter.')
+  })
+
+  it('leaves nothing when the block was the whole description', () => {
+    expect(withoutFreelapBlock('<!-- freelap:start -->\nold\n<!-- freelap:end -->')).toBe('')
+  })
+
+  it('leaves a description with no block as it was', () => {
+    expect(withoutFreelapBlock('Morning track session.')).toBe('Morning track session.')
   })
 })
 

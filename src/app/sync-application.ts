@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 
-import { renderFreelapBlockFor } from '~/domain/description-block'
+import { renderFreelapBlockFor, withoutFreelapBlock } from '~/domain/description-block'
 import { freelapSessionIdsIn } from '~/domain/freelap-link'
-import { intervalNameFor } from '~/domain/interval-naming'
+import { intervalNameFor, isFreelapInterval } from '~/domain/interval-naming'
 import type { SprintSession } from '~/domain/sprint-session'
 import type { SyncChoice } from '~/domain/sync-choice'
 import { epochMsOfLocal } from '~/domain/zoned-time'
@@ -55,6 +55,13 @@ export interface SyncOutcome {
   readonly entry: LedgerEntry
   /** Set when the write was skipped because the content, activity and offset are unchanged. */
   readonly skipped?: true
+}
+
+/** What taking a sync back off an activity removed, and which sessions no longer own it. */
+export interface UnsyncOutcome {
+  readonly activityId: string
+  readonly sourceIds: readonly string[]
+  readonly intervalsRemoved: number
 }
 
 export interface CsvImportResult {
@@ -321,6 +328,29 @@ export class SyncApplication {
       suggestedOffsetS: suggestion?.offsetS ?? null,
       ...(streams.time.length === 0 ? { noStreams: true } : {}),
     }
+  }
+
+  /**
+   * Takes what a sync wrote back off an activity — our intervals, our description block, our claim
+   * in its external id — so the workouts can be written again, for instance from MyFreelap's API
+   * rather than a CSV. The athlete's own intervals and prose are left as they were. Our summary
+   * fields stay until the next sync overwrites them: intervals.icu offers no confirmed way to
+   * clear one.
+   */
+  async unsync(activityId: string): Promise<UnsyncOutcome> {
+    const activity = await this.icu.getActivity(activityId)
+    const sourceIds = freelapSessionIdsIn(activity.external_id)
+    if (sourceIds.length === 0) throw new Error(`Activity ${activityId} carries no Freelap sync`)
+
+    const intervals = await this.icu.getIntervals(activityId)
+    const theirs = intervals.filter((interval) => !isFreelapInterval(interval.name))
+    await this.icu.putIntervals(activityId, theirs)
+    await this.icu.updateActivity(activityId, {
+      description: withoutFreelapBlock(activity.description),
+      external_id: '',
+    })
+
+    return { activityId, sourceIds, intervalsRemoved: intervals.length - theirs.length }
   }
 
   /**

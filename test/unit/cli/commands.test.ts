@@ -183,6 +183,31 @@ describe('freelap-sync with several workouts and one recording', () => {
   })
 })
 
+describe('freelap-sync unsync', () => {
+  it('takes every synced workout back off the activity and says what it removed', async () => {
+    const cli = aCli()
+    const morning = aTrackMorningIn(cli)
+    await cli.run('import', ...THIS_MORNINGS_WORKOUTS)
+    const sourceIds = sourceIdsIn(cli.printed())
+    await cli.run('push', ...sourceIds, '--attach', morning.id)
+
+    const code = await cli.run('unsync', morning.id)
+
+    expect(code).toBe(0)
+    expect(cli.printed()).toContain(`Removed 12 Freelap intervals and the Freelap block from activity ${morning.id}`)
+    expect(cli.icu.intervalsOf(morning.id)).toEqual([])
+  })
+
+  it('asks for the activity when none is named', async () => {
+    const cli = aCli()
+
+    const code = await cli.run('unsync')
+
+    expect(code).toBe(1)
+    expect(cli.printed()).toContain('an activity id')
+  })
+})
+
 describe('freelap-sync verify', () => {
   it('re-checks a synced session and lists the differences it finds', async () => {
     const cli = aCli()
