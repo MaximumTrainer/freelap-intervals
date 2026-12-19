@@ -4,7 +4,7 @@ import { runCommand } from '~/cli/commands'
 import type { CliDependencies } from '~/cli/commands'
 
 import { csvFixture } from '../../support/fixtures'
-import { oneHzStreams } from '../../support/streams'
+import { aSprintRecording, oneHzStreams } from '../../support/streams'
 import { aTestApp } from '../../support/test-app'
 
 function aCli() {
@@ -117,6 +117,59 @@ describe('freelap-sync push', () => {
     expect(code).toBe(1)
     expect(cli.printed()).toContain('Sync failed at the activity step')
     expect(await cli.ledger.findBySourceId(sourceId!)).toMatchObject({ status: 'failed', failedStep: 'activity' })
+  })
+})
+
+const THIS_MORNINGS_WORKOUTS = [
+  'myfreelap-workout-block-30m.csv',
+  'myfreelap-workout-flying-60m.csv',
+  'myfreelap-workout-60m.csv',
+]
+
+const aTrackMorningIn = (cli: ReturnType<typeof aCli>) =>
+  cli.icu.givenActivity(
+    { start_date_local: '2026-12-19T09:37:07', type: 'Run', name: 'Speed Endurance' },
+    aSprintRecording({
+      durationS: 5100,
+      sprints: [1210, 1473, 1722, 1969, 2216, 2756, 3022, 3349, 3554, 3929, 4306, 4679].map((atS) => ({
+        atS,
+        lastingS: 6,
+      })),
+    }),
+  )
+
+describe('freelap-sync with several workouts and one recording', () => {
+  it('imports several exports in one go', async () => {
+    const cli = aCli()
+
+    const code = await cli.run('import', ...THIS_MORNINGS_WORKOUTS)
+
+    expect(code).toBe(0)
+    expect(sourceIdsIn(cli.printed())).toHaveLength(3)
+  })
+
+  it('pushes every named session onto the one activity it is told to attach to', async () => {
+    const cli = aCli()
+    const morning = aTrackMorningIn(cli)
+    await cli.run('import', ...THIS_MORNINGS_WORKOUTS)
+    const sourceIds = sourceIdsIn(cli.printed())
+
+    const code = await cli.run('push', ...sourceIds, '--attach', morning.id)
+
+    expect(code).toBe(0)
+    expect(cli.printed()).toContain(`Wrote 12 reps from 3 sessions to activity ${morning.id} (attach)`)
+    expect(cli.printed()).toContain('Verification: pass')
+  })
+
+  it('refuses to guess the activity for several sessions', async () => {
+    const cli = aCli()
+    aTrackMorningIn(cli)
+    await cli.run('import', ...THIS_MORNINGS_WORKOUTS)
+
+    const code = await cli.run('push', ...sourceIdsIn(cli.printed()))
+
+    expect(code).toBe(1)
+    expect(cli.printed()).toMatch(/several sessions .* --attach <activity-id>/i)
   })
 })
 

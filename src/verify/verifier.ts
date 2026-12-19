@@ -1,12 +1,13 @@
-import { blockHash, extractFreelapBlock, renderFreelapBlock } from '~/domain/description-block'
-import { externalIdFor, freelapSessionIdIn } from '~/domain/freelap-link'
+import { blockHash, extractFreelapBlock, renderFreelapBlockFor } from '~/domain/description-block'
+import { externalIdForAll, freelapSessionIdsIn } from '~/domain/freelap-link'
 import { isFreelapInterval } from '~/domain/interval-naming'
 import type { SprintSession } from '~/domain/sprint-session'
+import type { SyncMode } from '~/domain/sync-choice'
 import { epochMsOfLocal } from '~/domain/zoned-time'
 import type { IcuActivity, IcuInterval, IcuStreams, IntervalsIcuClient } from '~/icu/intervals-icu-client'
-import { customFieldValuesFor } from '~/write/custom-fields'
-import { planIntervals } from '~/write/interval-plan'
-import { buildTimeline } from '~/write/session-timeline'
+import { customFieldValuesForAll } from '~/write/custom-fields'
+import type { PlacedRep } from '~/write/rep-placement'
+import { RepPlacementError, placeReps } from '~/write/rep-placement'
 
 export type VerificationStatus = 'pass' | 'partial' | 'fail'
 
@@ -23,8 +24,11 @@ export interface VerificationReport {
 }
 
 export interface VerificationRequest {
-  readonly session: SprintSession
+  /** Every session written to the activity, in the order they were run. */
+  readonly sessions: readonly SprintSession[]
   readonly activityId: string
+  /** How the activity was written, which decides how reps without their own clock were placed. */
+  readonly mode: SyncMode
   readonly timezone: string
   readonly offsetS?: number
   /**
@@ -53,10 +57,10 @@ export async function verifySync(
   ])
 
   return report([
-    ...checkLink(activity, request.session),
+    ...checkLink(activity, request.sessions),
     ...checkIntervals(intervals, streams, activity, request),
-    ...checkCustomFields(activity, request.session),
-    ...checkDescription(activity, request.session),
+    ...checkCustomFields(activity, request.sessions),
+    ...checkDescription(activity, request.sessions),
   ])
 }
 
@@ -68,11 +72,13 @@ async function readActivity(icu: IntervalsIcuClient, activityId: string): Promis
   }
 }
 
-function checkLink(activity: IcuActivity, session: SprintSession): VerificationDiff[] {
-  const owner = freelapSessionIdIn(activity.external_id)
-  const claimedByAnother = owner !== null && owner !== session.sourceId
+function checkLink(activity: IcuActivity, sessions: readonly SprintSession[]): VerificationDiff[] {
+  const ours = new Set(sessions.map((session) => session.sourceId))
+  const claimedByAnother = freelapSessionIdsIn(activity.external_id).some((owner) => !ours.has(owner))
 
-  return claimedByAnother ? [diff('activity linked', externalIdFor(session), activity.external_id ?? '', true)] : []
+  return claimedByAnother
+    ? [diff('activity linked', externalIdForAll(sessions), activity.external_id ?? '', true)]
+    : []
 }
 
 function checkIntervals(
@@ -82,22 +88,23 @@ function checkIntervals(
   request: VerificationRequest,
 ): VerificationDiff[] {
   const ours = intervals.filter((interval) => isFreelapInterval(interval.name))
-  const { session } = request
+  const repCount = request.sessions.reduce((total, session) => total + session.reps.length, 0)
 
-  if (ours.length !== session.reps.length) {
-    return [diff('interval count', String(session.reps.length), String(ours.length), true)]
+  if (ours.length !== repCount) {
+    return [diff('interval count', String(repCount), String(ours.length), true)]
   }
 
-  const planned = planIntervals(session, buildTimeline(session), {
-    originEpochMs: epochMsOfLocal(activity.start_date_local, request.timezone),
-    ...(request.offsetS === undefined ? {} : { offsetS: request.offsetS }),
-  })
+  const planned = intendedPlacement(streams, activity, request)
+  if (planned instanceof RepPlacementError) {
+    return [diff('interval placement', 'every rep placed', planned.message, true)]
+  }
+
   const tolerance = request.toleranceS ?? DEFAULT_TOLERANCE_S
 
   return ours.flatMap((interval, index) => {
     const intended = planned[index]
-    const rep = session.reps[index]
-    if (!intended || !rep) return []
+    if (!intended) return []
+    const { rep } = intended
 
     if (interval.name !== intended.name) {
       return [diff(`interval ${index + 1} name`, intended.name, interval.name, true)]
@@ -110,12 +117,31 @@ function checkIntervals(
   })
 }
 
+function intendedPlacement(
+  streams: IcuStreams,
+  activity: IcuActivity,
+  request: VerificationRequest,
+): PlacedRep[] | RepPlacementError {
+  try {
+    return placeReps({
+      sessions: request.sessions,
+      activityStartEpochMs: epochMsOfLocal(activity.start_date_local, request.timezone),
+      streams,
+      mode: request.mode,
+      ...(request.offsetS === undefined ? {} : { offsetS: request.offsetS }),
+    })
+  } catch (error) {
+    if (error instanceof RepPlacementError) return error
+    throw error
+  }
+}
+
 function sampleTimeAt(streams: IcuStreams, index: number): number {
   return streams.time[index] ?? Number.NaN
 }
 
-function checkCustomFields(activity: IcuActivity, session: SprintSession): VerificationDiff[] {
-  const expected = customFieldValuesFor(session)
+function checkCustomFields(activity: IcuActivity, sessions: readonly SprintSession[]): VerificationDiff[] {
+  const expected = customFieldValuesForAll(sessions)
   const actual = activity.custom_fields ?? {}
 
   return Object.entries(expected).flatMap(([code, value]) =>
@@ -123,8 +149,8 @@ function checkCustomFields(activity: IcuActivity, session: SprintSession): Verif
   )
 }
 
-function checkDescription(activity: IcuActivity, session: SprintSession): VerificationDiff[] {
-  const expected = blockHash(renderFreelapBlock(session))
+function checkDescription(activity: IcuActivity, sessions: readonly SprintSession[]): VerificationDiff[] {
+  const expected = blockHash(renderFreelapBlockFor(sessions))
   const actual = blockHash(extractFreelapBlock(activity.description))
 
   return expected === actual ? [] : [diff('description block', expected ?? 'absent', actual ?? 'absent', false)]

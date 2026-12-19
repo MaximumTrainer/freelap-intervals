@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 
-import { renderFreelapBlock } from '~/domain/description-block'
+import { renderFreelapBlockFor } from '~/domain/description-block'
+import { freelapSessionIdsIn } from '~/domain/freelap-link'
 import { intervalNameFor } from '~/domain/interval-naming'
 import type { SprintSession } from '~/domain/sprint-session'
 import type { SyncChoice } from '~/domain/sync-choice'
@@ -16,9 +17,13 @@ import { suggestOffset } from '~/match/offset-suggestion'
 import type { VerificationReport } from '~/verify/verifier'
 import { verifySync } from '~/verify/verifier'
 import { ActivityWriter, WriteStepError } from '~/write/activity-writer'
+import type { PlannedInterval } from '~/write/interval-plan'
 import { planIntervals } from '~/write/interval-plan'
+import type { PlacementRequest } from '~/write/rep-placement'
+import { RepPlacementError, placeReps } from '~/write/rep-placement'
+import type { SessionTimeline } from '~/write/session-timeline'
 import { buildTimeline } from '~/write/session-timeline'
-import { customFieldValuesFor } from '~/write/custom-fields'
+import { customFieldValuesForAll } from '~/write/custom-fields'
 
 import type { SessionRepository } from './session-repository'
 import { InMemorySessionRepository } from './session-repository'
@@ -73,6 +78,8 @@ export interface SyncOptions {
   readonly offsetS?: number
   /** Bypass the content-hash short-circuit and force a full write. */
   readonly force?: boolean
+  /** Drop the activity's own intervals where they overlap a Freelap rep; see `WriteRequest`. */
+  readonly replaceOverlappingIntervals?: boolean
 }
 
 /**
@@ -155,56 +162,55 @@ export class SyncApplication {
     return { session, previousSync, ...match }
   }
 
+  /** Writes one Freelap session to intervals.icu (one-to-one) and reads it back. */
   async sync(sourceId: string, choice: SyncChoice, options: SyncOptions = {}): Promise<SyncOutcome> {
-    const session = await this.requireSession(sourceId)
-    const timezone = await this.timezone()
-    const hash = intendedContentHash(session)
+    return this.syncMany([sourceId], choice, options)
+  }
 
-    const skip = !options.force && await this.canSkipWrite(sourceId, choice, hash, options.offsetS)
-    if (skip) {
-      const verification = await verifySync(this.icu, {
-        session,
-        activityId: skip.activityId,
-        timezone,
-        ...(options.offsetS === undefined ? {} : { offsetS: options.offsetS }),
-      })
-
-      if (verification.status === 'fail') {
-        return this.fullSync(sourceId, choice, options)
-      }
-
-      const entry: LedgerEntry = {
-        ...skip,
-        status: 'synced',
-        syncedAt: this.now().toISOString(),
-        verification,
-      }
-      await this.ledger.save(entry)
-
-      return { activityId: skip.activityId, mode: skip.mode, verification, entry, skipped: true }
+  /**
+   * Writes several Freelap sessions onto the one watch recording they were all run in
+   * (many-to-one): each becomes a numbered set of intervals, all share one description block and
+   * one set of custom fields, and the activity is claimed for all of them together. A group of
+   * one is exactly `sync`.
+   */
+  async syncMany(sourceIds: readonly string[], choice: SyncChoice, options: SyncOptions = {}): Promise<SyncOutcome> {
+    const sessions = await this.sessionsInRunOrder(sourceIds)
+    if (sessions.length > 1 && choice.mode === 'create-new') {
+      throw new Error(
+        'Several Freelap workouts cannot be made into one new activity: attach them to the recording they were run in, '
+          + 'or sync each on its own.',
+      )
     }
 
-    return this.fullSync(sourceId, choice, options)
+    const hash = intendedContentHash(sessions)
+    const skip = !options.force && await this.canSkipWrite(sessions, choice, hash, options.offsetS)
+    if (!skip) return this.fullSync(sessions, choice, options)
+
+    const verification = await this.verifyWrite(sessions, skip.activityId, skip.mode, options)
+    if (verification.status === 'fail') return this.fullSync(sessions, choice, options)
+
+    const entry = await this.recordEach(sessions, (session) => ({
+      ...skip,
+      sourceId: session.sourceId,
+      status: 'synced',
+      syncedAt: this.now().toISOString(),
+      verification,
+    }))
+
+    return { activityId: skip.activityId, mode: skip.mode, verification, entry, skipped: true }
   }
 
   private async fullSync(
-    sourceId: string,
+    sessions: readonly SprintSession[],
     choice: SyncChoice,
     options: SyncOptions,
   ): Promise<SyncOutcome> {
-    const session = await this.requireSession(sourceId)
-    const timezone = await this.timezone()
-    const hash = intendedContentHash(session)
-    const outcome = await this.writeOrRecordFailure(session, choice, timezone, options)
-    const verification = await verifySync(this.icu, {
-      session,
-      activityId: outcome.activityId,
-      timezone,
-      ...(options.offsetS === undefined ? {} : { offsetS: options.offsetS }),
-    })
+    const hash = intendedContentHash(sessions)
+    const outcome = await this.writeOrRecordFailure(sessions, choice, options)
+    const verification = await this.verifyWrite(sessions, outcome.activityId, outcome.mode, options)
 
-    const entry: LedgerEntry = {
-      sourceId,
+    const entry = await this.recordEach(sessions, (session) => ({
+      sourceId: session.sourceId,
       activityId: outcome.activityId,
       mode: outcome.mode,
       status: verification.status === 'fail' ? 'failed' : 'synced',
@@ -212,28 +218,56 @@ export class SyncApplication {
       syncedAt: this.now().toISOString(),
       ...(options.offsetS === undefined ? {} : { offsetS: options.offsetS }),
       verification,
-    }
-    await this.ledger.save(entry)
+    }))
 
     return { activityId: outcome.activityId, mode: outcome.mode, verification, entry }
   }
 
+  private async verifyWrite(
+    sessions: readonly SprintSession[],
+    activityId: string,
+    mode: SyncChoice['mode'],
+    options: SyncOptions,
+  ): Promise<VerificationReport> {
+    return verifySync(this.icu, {
+      sessions,
+      activityId,
+      mode,
+      timezone: await this.timezone(),
+      ...(options.offsetS === undefined ? {} : { offsetS: options.offsetS }),
+    })
+  }
+
+  /** One ledger entry per session, so each can be found by its own id. Returns the last saved. */
+  private async recordEach(
+    sessions: readonly SprintSession[],
+    entryFor: (session: SprintSession) => LedgerEntry,
+  ): Promise<LedgerEntry> {
+    const entries = sessions.map(entryFor)
+    for (const entry of entries) await this.ledger.save(entry)
+
+    return entries.at(-1)!
+  }
+
+  /** Unchanged only if every session of the group was last written, together, to the same place. */
   private async canSkipWrite(
-    sourceId: string,
+    sessions: readonly SprintSession[],
     choice: SyncChoice,
     hash: string,
     offsetS: number | undefined,
   ): Promise<LedgerEntry | null> {
-    const previous = await this.ledger.findBySourceId(sourceId)
-    if (!previous) return null
-    if (previous.status !== 'synced') return null
-    if (previous.verification?.status !== 'pass') return null
-    if (previous.contentHash !== hash) return null
     if (choice.mode === 'create-new') return null
-    if (previous.activityId !== choice.activityId) return null
-    if ((previous.offsetS ?? 0) !== (offsetS ?? 0)) return null
 
-    return previous
+    const previous = await Promise.all(sessions.map((session) => this.ledger.findBySourceId(session.sourceId)))
+    const unchanged = previous.every((entry) =>
+      entry !== null
+      && entry.status === 'synced'
+      && entry.verification?.status === 'pass'
+      && entry.contentHash === hash
+      && entry.activityId === choice.activityId
+      && (entry.offsetS ?? 0) === (offsetS ?? 0))
+
+    return unchanged ? previous[0] ?? null : null
   }
 
   /**
@@ -253,8 +287,11 @@ export class SyncApplication {
 
     const activityId = plan.recommendation.activityId
     const [activity, streams] = await Promise.all([this.icu.getActivity(activityId), this.icu.getStreams(activityId)])
-    const planned = planIntervals(plan.session, timeline, {
-      originEpochMs: epochMsOfLocal(activity.start_date_local, await this.timezone()),
+    const planned = placeRepsOrLayOut(plan.session, timeline, {
+      sessions: [plan.session],
+      activityStartEpochMs: epochMsOfLocal(activity.start_date_local, await this.timezone()),
+      streams,
+      mode: 'attach',
     })
 
     const suggestion = suggestOffset({
@@ -272,48 +309,66 @@ export class SyncApplication {
     }
   }
 
-  /** Re-runs the read-back checks against what intervals.icu holds right now. */
+  /**
+   * Re-runs the read-back checks against what intervals.icu holds right now — for the whole
+   * group when the session was written alongside others, since they share one activity.
+   */
   async verify(sourceId: string): Promise<VerificationReport> {
-    const session = await this.requireSession(sourceId)
     const entry = await this.ledger.findBySourceId(sourceId)
     if (!entry) throw new Error(`Session ${sourceId} has not been synced yet`)
 
-    const verification = await verifySync(this.icu, {
-      session,
-      activityId: entry.activityId,
-      timezone: await this.timezone(),
-    })
+    const sessions = await this.sessionsInRunOrder(await this.groupOf(sourceId, entry.activityId))
+    const verification = await this.verifyWrite(sessions, entry.activityId, entry.mode, {})
 
-    await this.ledger.save({
+    await this.recordEach(sessions, (session) => ({
       ...entry,
+      sourceId: session.sourceId,
       status: verification.status === 'pass' ? 'synced' : 'drifted',
       verification,
-    })
+    }))
 
     return verification
   }
 
+  /** The sessions an activity says it carries, when this one is among them; otherwise just this one. */
+  private async groupOf(sourceId: string, activityId: string): Promise<string[]> {
+    const owners = freelapSessionIdsIn((await this.icu.getActivity(activityId)).external_id)
+
+    return owners.includes(sourceId) ? owners : [sourceId]
+  }
+
+  private async sessionsInRunOrder(sourceIds: readonly string[]): Promise<SprintSession[]> {
+    const sessions = await Promise.all([...new Set(sourceIds)].map((sourceId) => this.requireSession(sourceId)))
+
+    return sessions.sort((left, right) => Date.parse(left.startedAt) - Date.parse(right.startedAt))
+  }
+
   private async writeOrRecordFailure(
-    session: SprintSession,
+    sessions: readonly SprintSession[],
     choice: SyncChoice,
-    timezone: string,
     options: SyncOptions,
   ): Promise<{ activityId: string; mode: SyncChoice['mode'] }> {
     try {
       return await this.writer.write({
-        session,
+        sessions,
         choice,
         athleteId: this.options.athleteId,
-        timezone,
+        timezone: await this.timezone(),
         ...(options.offsetS === undefined ? {} : { offsetS: options.offsetS }),
+        ...(options.replaceOverlappingIntervals ? { replaceOverlappingIntervals: true } : {}),
       })
     } catch (error) {
-      await this.recordFailure(session, choice, error)
+      for (const session of sessions) await this.recordFailure(session, sessions, choice, error)
       throw error
     }
   }
 
-  private async recordFailure(session: SprintSession, choice: SyncChoice, error: unknown): Promise<void> {
+  private async recordFailure(
+    session: SprintSession,
+    group: readonly SprintSession[],
+    choice: SyncChoice,
+    error: unknown,
+  ): Promise<void> {
     const previous = await this.ledger.findBySourceId(session.sourceId)
 
     await this.ledger.save({
@@ -321,7 +376,7 @@ export class SyncApplication {
       activityId: choice.mode === 'attach' ? choice.activityId : (previous?.activityId ?? ''),
       mode: choice.mode,
       status: 'failed',
-      contentHash: intendedContentHash(session),
+      contentHash: intendedContentHash(group),
       syncedAt: this.now().toISOString(),
       ...(error instanceof WriteStepError ? {
         failedStep: error.step,
@@ -344,15 +399,39 @@ export class SyncApplication {
   }
 }
 
-/** Everything this integration intends to write, hashed — an unchanged hash means an unchanged sync. */
-export function intendedContentHash(session: SprintSession): string {
+/**
+ * Everything this integration intends to write, hashed — an unchanged hash means an unchanged
+ * sync. A group of one hashes exactly as a single session always has.
+ */
+export function intendedContentHash(sessions: readonly SprintSession[]): string {
+  const numbered = sessions.length > 1
   const intent = {
-    block: renderFreelapBlock(session),
-    intervals: session.reps.map((rep) => intervalNameFor(session, rep)),
-    fields: customFieldValuesFor(session),
+    block: renderFreelapBlockFor(sessions),
+    intervals: sessions.flatMap((session, offset) =>
+      session.reps.map((rep) => intervalNameFor(session, rep, numbered ? offset + 1 : undefined)),
+    ),
+    fields: customFieldValuesForAll(sessions),
   }
 
   return createHash('sha256').update(JSON.stringify(intent)).digest('hex').slice(0, 16)
+}
+
+/**
+ * The review screen shows the reps where a sync would put them. When they cannot be placed on
+ * this recording the sync will refuse and say why; the preview falls back to the session's own
+ * spacing so there is still something to look at.
+ */
+function placeRepsOrLayOut(
+  session: SprintSession,
+  timeline: SessionTimeline,
+  request: PlacementRequest,
+): readonly PlannedInterval[] {
+  try {
+    return placeReps(request)
+  } catch (error) {
+    if (!(error instanceof RepPlacementError)) throw error
+    return planIntervals(session, timeline, { originEpochMs: request.activityStartEpochMs })
+  }
 }
 
 const PREVIEW_POINTS = 300

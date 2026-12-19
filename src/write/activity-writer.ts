@@ -1,25 +1,36 @@
-import { applyFreelapBlock, renderFreelapBlock } from '~/domain/description-block'
-import { externalIdFor, freelapSessionIdIn } from '~/domain/freelap-link'
+import { applyFreelapBlock, renderFreelapBlock, renderFreelapBlockFor } from '~/domain/description-block'
+import { externalIdFor, externalIdForAll, freelapSessionIdsIn } from '~/domain/freelap-link'
 import { isFreelapInterval } from '~/domain/interval-naming'
 import type { SprintSession } from '~/domain/sprint-session'
 import type { SyncChoice } from '~/domain/sync-choice'
 import { epochMsOfLocal } from '~/domain/zoned-time'
-import type { IcuActivity, IcuInterval, IntervalsIcuClient } from '~/icu/intervals-icu-client'
+import type { IcuActivity, IcuInterval, IcuStreams, IntervalsIcuClient } from '~/icu/intervals-icu-client'
 
-import { FREELAP_CUSTOM_FIELDS, customFieldValuesFor } from './custom-fields'
+import { FREELAP_CUSTOM_FIELDS, customFieldValuesForAll } from './custom-fields'
 import { encodeFitActivity } from './fit'
-import { planIntervals, toIcuIntervals } from './interval-plan'
+import { toIcuIntervals } from './interval-plan'
+import { placeReps } from './rep-placement'
 import { buildTimeline } from './session-timeline'
 
 export type WriteStep = 'activity' | 'intervals' | 'custom-fields' | 'description'
 
 export interface WriteRequest {
-  readonly session: SprintSession
+  /**
+   * The sessions to write, in the order they were run. One is a one-to-one sync; several share
+   * one watch recording (many-to-one), which only attaching can do.
+   */
+  readonly sessions: readonly SprintSession[]
   readonly choice: SyncChoice
   readonly athleteId: string
   readonly timezone: string
   /** Nudge, in seconds, applied when attaching to a watch recording whose clock drifted. */
   readonly offsetS?: number
+  /**
+   * intervals.icu refuses overlapping intervals, and tiles a recording with its own detected ones.
+   * Only with this set are the athlete's intervals that overlap a Freelap rep dropped; otherwise
+   * the sync stops before writing and says how many there are.
+   */
+  readonly replaceOverlappingIntervals?: boolean
 }
 
 export interface WriteOutcome {
@@ -39,6 +50,18 @@ export class NoStreamsError extends Error {
         + 'Create a new activity from the Freelap timings instead.',
     )
     this.name = 'NoStreamsError'
+  }
+}
+
+/** The activity's own intervals sit where the Freelap reps go, and replacing them was not asked for. */
+export class OverlappingIntervalsError extends Error {
+  constructor(readonly activityId: string, readonly overlapping: readonly IcuInterval[]) {
+    super(
+      `${overlapping.length} of the activity's own intervals overlap the Freelap reps on ${activityId}. `
+        + 'intervals.icu will not hold both: re-run with --replace-overlapping to replace those, '
+        + 'keeping every other interval.',
+    )
+    this.name = 'OverlappingIntervalsError'
   }
 }
 
@@ -91,7 +114,7 @@ export class ActivityWriter {
       : null
 
     try {
-      await step('intervals', () => this.writeIntervals(request, activity, [...streams.time]))
+      await step('intervals', () => this.writeIntervals(request, activity, streams))
       await step('custom-fields', () => this.writeCustomFields(request, activity.id))
       await step('description', () => this.writeDescription(request, activity))
     } catch (error) {
@@ -161,13 +184,15 @@ export class ActivityWriter {
     if (request.choice.mode !== 'attach') return this.uploadSyntheticActivity(request)
 
     const activity = await this.icu.getActivity(request.choice.activityId)
-    refuseIfOwnedByAnotherSession(activity, request.session)
+    refuseIfOwnedByAnotherSession(activity, request.sessions)
 
     return activity
   }
 
   private async uploadSyntheticActivity(request: WriteRequest): Promise<IcuActivity> {
-    const { session } = request
+    const [session, ...others] = request.sessions
+    if (!session || others.length > 0) throw new Error('A new activity is made from exactly one Freelap session')
+
     const timeline = buildTimeline(session)
 
     return this.icu.uploadActivity(request.athleteId, {
@@ -186,18 +211,26 @@ export class ActivityWriter {
     })
   }
 
-  private async writeIntervals(request: WriteRequest, activity: IcuActivity, streamTimes: number[]): Promise<void> {
-    const timeline = buildTimeline(request.session)
-    const planned = planIntervals(request.session, timeline, {
-      originEpochMs: epochMsOfLocal(activity.start_date_local, request.timezone),
+  private async writeIntervals(request: WriteRequest, activity: IcuActivity, streams: IcuStreams): Promise<void> {
+    const planned = placeReps({
+      sessions: request.sessions,
+      activityStartEpochMs: epochMsOfLocal(activity.start_date_local, request.timezone),
+      streams,
+      mode: request.choice.mode,
       ...(request.offsetS === undefined ? {} : { offsetS: request.offsetS }),
     })
 
-    const ours = toIcuIntervals(planned, streamTimes)
+    const ours = toIcuIntervals(planned, streams.time)
 
     if (request.choice.mode === 'attach') {
       const theirs = (await this.icu.getIntervals(activity.id)).filter((interval) => !isFreelapInterval(interval.name))
-      await this.icu.putIntervals(activity.id, [...theirs, ...ours].sort(byStartIndex))
+      const overlapping = theirs.filter((interval) => ours.some((rep) => overlaps(interval, rep)))
+      if (overlapping.length > 0 && !request.replaceOverlappingIntervals) {
+        throw new OverlappingIntervalsError(activity.id, overlapping)
+      }
+
+      const kept = theirs.filter((interval) => !overlapping.includes(interval))
+      await this.icu.putIntervals(activity.id, [...kept, ...ours].sort(byStartIndex))
     } else {
       await this.icu.putIntervals(activity.id, ours)
     }
@@ -205,16 +238,15 @@ export class ActivityWriter {
 
   private async writeCustomFields(request: WriteRequest, activityId: string): Promise<void> {
     await this.icu.ensureCustomFields(request.athleteId, FREELAP_CUSTOM_FIELDS)
-    await this.icu.setCustomFields(activityId, customFieldValuesFor(request.session))
+    await this.icu.setCustomFields(activityId, customFieldValuesForAll(request.sessions))
   }
 
   private async writeDescription(request: WriteRequest, activity: IcuActivity): Promise<void> {
-    const description = applyFreelapBlock(activity.description, renderFreelapBlock(request.session))
-    const claimsExternalId = !activity.external_id
+    const description = applyFreelapBlock(activity.description, renderFreelapBlockFor(request.sessions))
 
     await this.icu.updateActivity(activity.id, {
       description,
-      ...(claimsExternalId ? { external_id: externalIdFor(request.session) } : {}),
+      ...(claimsExternalId(activity, request.sessions) ? { external_id: externalIdForAll(request.sessions) } : {}),
     })
   }
 }
@@ -230,17 +262,36 @@ interface ActivitySnapshot {
   readonly customFields: Readonly<Record<string, number | string>>
 }
 
+function overlaps(left: IcuInterval, right: IcuInterval): boolean {
+  return left.start_index < right.end_index && right.start_index < left.end_index
+}
+
 function byStartIndex(left: IcuInterval, right: IcuInterval): number {
   return left.start_index - right.start_index
 }
 
 /**
- * A `freelap:` external id belonging to a different session means another sync owns this
- * activity's intervals. Overwriting them would silently destroy that sync, so we stop instead.
+ * A `freelap:` external id naming a session outside this sync means another sync owns some of
+ * this activity's intervals. Rewriting them would silently destroy it, so we stop instead —
+ * which is also why one workout of a group cannot be re-synced without the rest.
  */
-function refuseIfOwnedByAnotherSession(activity: IcuActivity, session: SprintSession): void {
-  const owner = freelapSessionIdIn(activity.external_id)
-  if (owner === null || owner === session.sourceId) return
+function refuseIfOwnedByAnotherSession(activity: IcuActivity, sessions: readonly SprintSession[]): void {
+  const ours = new Set(sessions.map((session) => session.sourceId))
+  const stranger = freelapSessionIdsIn(activity.external_id).find((owner) => !ours.has(owner))
+  if (stranger === undefined) return
 
-  throw new Error(`Activity ${activity.id} already carries Freelap session ${owner}`)
+  throw new Error(`Activity ${activity.id} already carries Freelap session ${stranger}`)
+}
+
+/**
+ * The external id is ours to set when the activity has none, or when it names only sessions in
+ * this sync — so a one-to-one activity grows into a group's. Another source's id is left alone.
+ */
+function claimsExternalId(activity: IcuActivity, sessions: readonly SprintSession[]): boolean {
+  if (!activity.external_id) return true
+
+  const owners = freelapSessionIdsIn(activity.external_id)
+  const ours = new Set(sessions.map((session) => session.sourceId))
+
+  return owners.length > 0 && owners.every((owner) => ours.has(owner))
 }

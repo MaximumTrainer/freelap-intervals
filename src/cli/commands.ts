@@ -14,14 +14,17 @@ export interface CliDependencies {
 const USAGE = [
   'Usage: freelap-sync <command>',
   '',
-  '  import <file.csv>                     read a MyFreelap export and remember its sessions',
+  '  import <file.csv> [more.csv ...]      read MyFreelap exports and remember their sessions',
   '  list                                  show the sessions imported so far',
   '  plan <session-id>                     show where the session could be written',
   '  push <session-id> [options]           write the session to intervals.icu and verify it',
-  '        --new                           always create a new activity',
+  '  push <id> <id> ... --attach <activity-id>',
+  '                                        write several sessions onto the one recording they were run in',
+  '        --new                           always create a new activity (one session only)',
   '        --attach <activity-id>          attach to that activity',
   '        --offset <seconds>              shift every rep to correct for clock drift',
   '        --force                         bypass the content-hash short-circuit',
+  '        --replace-overlapping           replace the activity\'s own intervals where a rep overlaps them',
   '  verify <session-id>                   re-check a synced session against intervals.icu',
 ].join('\n')
 
@@ -55,11 +58,14 @@ export async function runCommand(argv: readonly string[], deps: CliDependencies)
 }
 
 async function importCsv(args: readonly string[], deps: CliDependencies): Promise<number> {
-  const path = required(args[0], 'a CSV file to import')
-  const sessions = await deps.app.importCsv(await deps.readFile(path))
+  required(args[0], 'a CSV file to import')
 
-  deps.out(`Imported ${sessions.length} ${plural(sessions.length, 'session')} from ${path}`)
-  for (const session of sessions) deps.out(`  ${describeSession(session)}`)
+  for (const path of args) {
+    const sessions = await deps.app.importCsv(await deps.readFile(path))
+
+    deps.out(`Imported ${sessions.length} ${plural(sessions.length, 'session')} from ${path}`)
+    for (const session of sessions) deps.out(`  ${describeSession(session)}`)
+  }
 
   return OK
 }
@@ -88,26 +94,59 @@ async function showPlan(args: readonly string[], deps: CliDependencies): Promise
 }
 
 async function push(args: readonly string[], deps: CliDependencies): Promise<number> {
-  const sourceId = required(args[0], 'a session id')
-  const options = parseOptions(args.slice(1))
-  const session = await deps.app.findSession(sourceId)
-  if (!session) throw new Error(`No imported session with id ${sourceId}`)
+  const sourceIds = sessionIdsIn(args)
+  const options = parseOptions(args.slice(sourceIds.length))
+  const sessions = await Promise.all(sourceIds.map((sourceId) => importedSession(sourceId, deps)))
 
-  const choice = await chosenTarget(options, sourceId, deps)
+  const choice = sessions.length === 1
+    ? await chosenTarget(options, sourceIds[0]!, deps)
+    : attachTargetForSeveral(options, deps)
   if (!choice) return FAILED
 
-  const outcome = await deps.app.sync(sourceId, choice, {
+  const outcome = await deps.app.syncMany(sourceIds, choice, {
     ...(options.offsetS === null ? {} : { offsetS: options.offsetS }),
     ...(options.force ? { force: true } : {}),
+    ...(options.replaceOverlapping ? { replaceOverlappingIntervals: true } : {}),
   })
 
   if (outcome.skipped) {
     deps.out(`Already up to date — activity ${outcome.activityId} (${outcome.mode})`)
   } else {
-    deps.out(`Wrote ${session.reps.length} reps to activity ${outcome.activityId} (${outcome.mode})`)
+    deps.out(`Wrote ${describeReps(sessions)} to activity ${outcome.activityId} (${outcome.mode})`)
   }
 
   return reportVerification(outcome.verification, deps)
+}
+
+/** The session ids come first, up to the first option. */
+function sessionIdsIn(args: readonly string[]): string[] {
+  const firstOption = args.findIndex((arg) => arg.startsWith('--'))
+  const ids = firstOption === -1 ? [...args] : args.slice(0, firstOption)
+  required(ids[0], 'a session id')
+
+  return ids
+}
+
+async function importedSession(sourceId: string, deps: CliDependencies): Promise<SprintSession> {
+  const session = await deps.app.findSession(sourceId)
+  if (!session) throw new Error(`No imported session with id ${sourceId}`)
+
+  return session
+}
+
+/** Several sessions share one recording, and which recording is never guessed. */
+function attachTargetForSeveral(options: PushOptions, deps: CliDependencies): SyncChoice | null {
+  if (options.attachTo) return { mode: 'attach', activityId: options.attachTo }
+
+  deps.out('Several sessions go onto one recording: name it with --attach <activity-id>.')
+  return null
+}
+
+function describeReps(sessions: readonly SprintSession[]): string {
+  const reps = sessions.reduce((total, session) => total + session.reps.length, 0)
+  const from = sessions.length === 1 ? '' : ` from ${sessions.length} sessions`
+
+  return `${reps} ${plural(reps, 'rep')}${from}`
 }
 
 async function verify(args: readonly string[], deps: CliDependencies): Promise<number> {
@@ -126,6 +165,7 @@ interface PushOptions {
   readonly createNew: boolean
   readonly offsetS: number | null
   readonly force: boolean
+  readonly replaceOverlapping: boolean
 }
 
 function parseOptions(args: readonly string[]): PushOptions {
@@ -141,6 +181,7 @@ function parseOptions(args: readonly string[]): PushOptions {
     createNew: args.includes('--new'),
     offsetS: offset === null ? null : Number(offset),
     force: args.includes('--force'),
+    replaceOverlapping: args.includes('--replace-overlapping'),
   }
 }
 

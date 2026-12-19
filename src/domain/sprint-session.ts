@@ -35,6 +35,12 @@ export interface SprintSession {
   readonly distanceM: number | null
   readonly reps: readonly Rep[]
   readonly summary: SessionSummary
+  /**
+   * MyFreelap's own workout export times the workout, not each rep: one stamp, to the minute,
+   * taken as its last rep is run. When a source gives only that, it lands here — and in
+   * `startedAt`, the best the export allows — so placing the reps can anchor on their end.
+   */
+  readonly workoutStampedAt?: string
 }
 
 const TIME_PRECISION = 3
