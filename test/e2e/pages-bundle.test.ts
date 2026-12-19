@@ -27,7 +27,11 @@ describe('the GitHub Pages bundle, which anyone can download', () => {
   })
 
   it('carries no client secret, API key or token, even when the build machine holds them', async () => {
-    const config = pagesConfigFromEnvironment({ ...CANARIES, FREELAP_CLIENT_ID: 'public-client-id' })
+    const config = pagesConfigFromEnvironment({
+      ...CANARIES,
+      FREELAP_CLIENT_ID: 'public-client-id',
+      INTERVALS_ICU_PUBLIC_CLIENT_ID: 'public-icu-client-id',
+    })
 
     await buildPages({ outDir, config })
     const bundle = await everyFileIn(outDir)
@@ -35,6 +39,7 @@ describe('the GitHub Pages bundle, which anyone can download', () => {
     expect(Object.values(CANARIES).filter((canary) => bundle.includes(canary))).toEqual([])
     expect(bundle).not.toMatch(/client_secret/i)
     expect(bundle).toContain('public-client-id')
+    expect(bundle).toContain('public-icu-client-id')
   })
 
   it('publishes the website and the app side by side', async () => {

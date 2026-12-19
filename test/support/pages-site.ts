@@ -23,8 +23,9 @@ export interface PagesSiteServers {
   readonly myfreelap: FakeMyFreelapServer
 }
 
-/** A MyFreelap OAuth client id for a public client: an identifier, not a secret. */
+/** OAuth client ids for public clients: identifiers, not secrets. */
 export const TEST_FREELAP_CLIENT_ID = 'pages-test-client'
+export const TEST_INTERVALS_ICU_CLIENT_ID = 'pages-test-icu-client'
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
@@ -43,7 +44,12 @@ export async function aPagesSite(servers: PagesSiteServers): Promise<PagesSite> 
   await buildPages({
     outDir,
     config: {
-      intervalsIcuBaseUrl: servers.icu.baseUrl,
+      intervalsIcu: {
+        baseUrl: servers.icu.baseUrl,
+        authorizeUrl: `${servers.icu.baseUrl}/oauth/authorize`,
+        tokenUrl: `${servers.icu.baseUrl}/api/oauth/token`,
+        clientId: TEST_INTERVALS_ICU_CLIENT_ID,
+      },
       myfreelap: {
         apiBaseUrl: servers.myfreelap.baseUrl,
         authorizeUrl: `${servers.myfreelap.baseUrl}/oauth2/authorize`,

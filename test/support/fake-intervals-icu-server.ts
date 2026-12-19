@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 
@@ -24,6 +25,9 @@ export class FakeIntervalsIcuServer {
   private tokensIssued = 0
   private accessWithdrawn = false
   private answersBrowsers = false
+  private readonly challenges = new Map<string, string>()
+  /** How many codes were exchanged by a public client proving its PKCE verifier, with no secret. */
+  pkceExchanges = 0
   /** How many times an app asked to be disconnected through `DELETE /api/v1/disconnect-app`. */
   appsDisconnected = 0
 
@@ -68,6 +72,41 @@ export class FakeIntervalsIcuServer {
   }
 
   /**
+   * intervals.icu's sign-in page, approving at once: it sends the athlete back with a code, and
+   * remembers the PKCE challenge a public client sent so the exchange can be held to it.
+   */
+  private authorize(url: URL, response: ServerResponse): void {
+    const back = new URL(url.searchParams.get('redirect_uri') ?? '')
+    const code = `code-${this.challenges.size + 1}`
+    this.challenges.set(code, url.searchParams.get('code_challenge') ?? '')
+    back.searchParams.set('code', code)
+    back.searchParams.set('state', url.searchParams.get('state') ?? '')
+
+    response.writeHead(302, { location: back.toString() })
+    response.end()
+  }
+
+  /**
+   * A confidential client proves itself with its secret; a public client, with no secret, by the
+   * verifier behind the challenge it sent. Neither is refused, as intervals.icu refuses it.
+   */
+  private token(form: URLSearchParams, response: ServerResponse): void {
+    const verifier = form.get('code_verifier')
+    if (verifier !== null) {
+      const challenge = this.challenges.get(form.get('code') ?? '')
+      if (!challenge || createHash('sha256').update(verifier).digest('base64url') !== challenge) {
+        return send(response, 400, { error: 'invalid_grant' })
+      }
+      this.challenges.delete(form.get('code') ?? '')
+      this.pkceExchanges += 1
+      return send(response, 200, this.issueTokens())
+    }
+    if (!form.get('client_secret')) return send(response, 404, { error: 'Client and/or secret not found' })
+
+    send(response, 200, this.issueTokens())
+  }
+
+  /**
    * Stands in for the intervals.icu OAuth token endpoint, in the shape its developer documents:
    * an access token that never expires, no refresh token, the athlete as an object, and the
    * scopes comma-separated.
@@ -90,7 +129,8 @@ export class FakeIntervalsIcuServer {
         for (const [name, value] of Object.entries(CORS)) response.setHeader(name, value)
         if (request.method === 'OPTIONS') return send(response, 204, null)
       }
-      if (url.pathname === '/api/oauth/token') return send(response, 200, this.issueTokens())
+      if (url.pathname === '/oauth/authorize') return this.authorize(url, response)
+      if (url.pathname === '/api/oauth/token') return this.token(new URLSearchParams((await readBody(request)).toString()), response)
       if (!request.headers.authorization) return send(response, 401, { error: 'no credentials' })
       if (this.accessWithdrawn && request.headers.authorization.startsWith('Bearer ')) {
         return send(response, 401, { error: 'access withdrawn' })

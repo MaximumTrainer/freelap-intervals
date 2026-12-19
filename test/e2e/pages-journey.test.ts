@@ -50,6 +50,12 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
   })
 
   const linkIntervalsIcu = async (): Promise<void> => {
+    await page.click('#sign-in-icu')
+    await page.waitForSelector('#icu-status:has-text("Linked")')
+  }
+
+  const linkIntervalsIcuByApiKey = async (): Promise<void> => {
+    await page.click('#icu-api-key-form summary')
     await page.fill('#icu-athlete-id', icu.icu.athleteId)
     await page.fill('#icu-api-key', 'athletes-own-api-key')
     await page.click('#link-icu')
@@ -88,6 +94,7 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
     await page.waitForSelector('#workouts tbody tr')
 
     expect(await page.textContent('#icu-status')).toContain('Linked to intervals.icu as Test Athlete')
+    expect(icu.pkceExchanges).toBe(1)
     expect(await workoutRows()).toEqual(expect.arrayContaining([
       '2026-12-19 10:55 Workout - 19/12/2026 n3 · 60m 5 reps',
       '2026-12-19 10:28 Workout - 19/12/2026 n2 · 60m 2 reps',
@@ -132,6 +139,15 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
     expect(consoleErrors).toEqual([])
   })
 
+  it('still links intervals.icu with the athlete\'s own API key, for whoever prefers it', async () => {
+    await page.goto(site.appUrl)
+
+    await linkIntervalsIcuByApiKey()
+
+    expect(await page.textContent('#icu-status')).toContain('Linked to intervals.icu as Test Athlete')
+    expect(icu.pkceExchanges).toBe(0)
+  })
+
   it('reads a saved MyFreelap workouts file dropped on the page, without a MyFreelap sign-in', async () => {
     await page.goto(site.appUrl)
     await linkIntervalsIcu()
@@ -163,6 +179,7 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
       session: sessionStorage.length,
       cookies: document.cookie,
     }))).toEqual({ databases: [], local: 0, session: 0, cookies: '' })
+    expect(icu.appsDisconnected).toBe(1)
     await page.reload()
     expect(await page.textContent('#icu-status')).toContain('Not linked')
     expect(await workoutRows()).toEqual([])
