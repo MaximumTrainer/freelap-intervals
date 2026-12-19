@@ -47,11 +47,14 @@ If the app encounters columns it does not recognise, it shows a **column mapping
 assign each unknown header to a known field or mark it as "ignore." The mapping is remembered for
 future exports with the same layout.
 
-### Option B: MyFreelap web connection (not yet working)
+### Option B: The MyFreelap workouts file
 
-The web app's MyFreelap adapter (`FREELAP_WEB_ADAPTER=on`) was written before MyFreelap's real API
-was known, and does not match it. Leave it off. To use MyFreelap's own data, import it with the
-[CLI](#getting-your-workouts); #46 tracks bringing it to the web app.
+Save your workouts from app.freelap.com as described in [Getting your
+workouts](#getting-your-workouts), and choose that `.json` file on the same import card. Each rep
+keeps the moment MyFreelap logged it, so it lands on its own sprint.
+
+The older direct MyFreelap connection (`FREELAP_WEB_ADAPTER=on`) was written before MyFreelap's
+real API was known and does not match it. Leave it off; #46 tracks it.
 
 ## Reviewing a sync
 

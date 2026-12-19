@@ -170,6 +170,18 @@ describe('the athlete journey through the web app', () => {
     expect(icu.icu.intervalsOf('a1')).toHaveLength(6)
   })
 
+  it('imports the workouts file saved from MyFreelap, keyed by the app\'s own workout ids', async () => {
+    await web.signInAndConnect('athlete@example.com')
+
+    const imported = await web.upload('/sessions/import', csvFixture('myfreelap-api-history.json'))
+
+    expect(imported.status).toBe(302)
+    expect(imported.headers.get('location')).toBe('/')
+    const dashboard = await web.text('/')
+    expect(dashboard).toContain('myfreelap-b104b0e7-1e9f-4ee7-a2c0-0d8fb58cb105')
+    expect(dashboard).toContain('Workout - 19/12/2026 n3')
+  })
+
   it('asks about columns it does not recognise, once per export layout', async () => {
     await web.signInAndConnect('athlete@example.com')
     const withExtraColumns = [

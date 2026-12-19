@@ -4,6 +4,7 @@ import { AdapterDegradedError } from '~/ingest/freelap-source'
 import { readMyFreelapWorkouts } from '~/ingest/myfreelap/myfreelap-workouts'
 
 import { csvFixture } from '../../support/fixtures'
+import { aTestApp } from '../../support/test-app'
 
 const inLondon = { timezone: 'Europe/London', sport: 'run' as const }
 
@@ -79,5 +80,15 @@ describe('reading the workouts the MyFreelap app fetches from its own API', () =
   it('stops with a precise reason when the payload has no list of workouts', () => {
     expect(() => readMyFreelapWorkouts({ workouts: [] }, inLondon)).toThrow(AdapterDegradedError)
     expect(() => readMyFreelapWorkouts({ workouts: [] }, inLondon)).toThrow(/no list of created workouts/)
+  })
+})
+
+describe('importing a file that is not MyFreelap workout data', () => {
+  it('says what the file should have been, rather than a parser error', async () => {
+    const { app } = aTestApp()
+
+    await expect(app.importMyFreelapWorkouts('{"workouts": [')).rejects.toThrow(
+      'This file is not the workouts data MyFreelap\'s app downloads: it is not complete JSON.',
+    )
   })
 })

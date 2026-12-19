@@ -154,9 +154,11 @@ function importCard(model: DashboardModel): string {
   if (model.intervalsIcu.state === 'not_connected') return ''
 
   return `<section class="card"><h2>Import a MyFreelap export</h2>
+    <p class="muted">A CSV export, or the workouts file saved from app.freelap.com,
+      which places each rep more precisely.</p>
     <form method="post" action="/sessions/import" enctype="multipart/form-data">
       <input type="hidden" name="_csrf" value="${escape(model.csrfToken)}">
-      <input type="file" name="csv" accept=".csv,text/csv" required>
+      <input type="file" name="csv" accept=".csv,text/csv,.json,application/json" required>
       <input type="submit" value="Import">
     </form></section>`
 }
