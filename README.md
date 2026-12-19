@@ -7,13 +7,13 @@ intervals, summary custom fields and a human-readable rep table — then reads t
 reports every way it differs from what was intended.
 
 All six phases of [the design](freelap-intervals-icu-integration-design.md) are built: foundations,
-ingestion, match & write, verify & re-sync, and hardening. 624 tests, no Docker needed to run them.
+ingestion, match & write, verify & re-sync, and hardening. 657 tests, no Docker needed to run them.
 
 ## Quick start
 
 ```bash
 npm install
-npm run check                     # typecheck + 624 tests (Postgres runs in-process via PGlite)
+npm run check                     # typecheck + 657 tests (Postgres runs in-process via PGlite)
 
 cp .env.example .env              # then fill it in; see Configuration below
 npm run migrate                   # apply the SQL migrations
@@ -22,43 +22,49 @@ npm run worker                    # the background worker, in another terminal
 ```
 
 Sign in, connect intervals.icu, upload a MyFreelap CSV export, review where it should go, and sync.
+The web app runs end to end against test doubles; connecting a real intervals.icu account waits on
+the OAuth app (#34, #43).
 
-There is also a single-athlete CLI that needs no database and no OAuth app — a personal API key is
-enough:
+**Syncing for real today is the CLI.** It needs no database and no OAuth app: a personal API key is
+enough. It reads MyFreelap's own workout data, saved from app.freelap.com (how: [GUIDE.md →
+Getting your workouts](GUIDE.md#getting-your-workouts)), or a CSV export:
 
 ```bash
 export INTERVALS_ICU_ATHLETE_ID=i12345 INTERVALS_ICU_API_KEY=your-key
-npm run sync -- import ~/Downloads/freelap-export.csv
-npm run sync -- plan csv-7000a729c534
-npm run sync -- push csv-7000a729c534      # or --new / --attach a12345 / --offset -12
-npm run sync -- verify csv-7000a729c534
+npm run sync -- import myfreelap-workouts.json     # or a MyFreelap CSV export
+npm run sync -- plan myfreelap-4fbf4352-…          # where it could go; writes nothing
+npm run sync -- push myfreelap-4fbf4352-… --attach i210231584 --replace-overlapping
+npm run sync -- verify myfreelap-4fbf4352-…
 ```
 
-Several workouts timed during one watch recording — say block starts, flying sprints and a 60m
-set, each its own MyFreelap workout — go onto that one activity together (many-to-one):
+Several workouts timed during one watch recording (block starts, flying sprints, a 60m set) go onto
+that one activity together:
 
 ```bash
-npm run sync -- import blocks.csv flying.csv sixties.csv
-npm run sync -- push csv-aaa csv-bbb csv-ccc --attach i224804841
+npm run sync -- push myfreelap-3c84… myfreelap-4f8f… myfreelap-b104… --attach i224804841 --replace-overlapping
 ```
 
 Each workout becomes a numbered set of intervals (`FL #2.1 · 60m · 9.48s`), the description block
-holds a table per workout, and the activity's external id names all of them. Re-sync the group as
-a group: syncing one of its workouts alone is refused, because it would erase the others.
+holds a table per workout, and the sessions are recorded on the activity. Re-sync the group as a
+group: syncing one of its workouts alone is refused, because it would erase the others.
+`npm run sync -- unsync <activity-id>` takes a sync back off.
 
-The MyFreelap app's own CSV export (share menu → *Export as CSV*) stamps a workout with one time,
-taken at its last rep, and gives no time per rep. When such a workout is attached to a watch
-recording, its reps are placed on the sprints the watch's speed trace shows, anchored on that
-stamp; if the recording has too few sprints, the sync is refused rather than guessed.
+**How reps find their sprints.** Freelap times reps precisely but knows nothing of the watch. The
+CLI finds every sprint in the watch's speed stream and puts each rep on one. MyFreelap's workout
+data logs each rep a few seconds after its finish, so each rep goes on the sprint finishing nearest
+that moment, and strides between reps are skipped. A CSV export stamps only the minute of a
+workout's last rep, so its reps take the run of consecutive sprints ending nearest that minute, and
+a stride can steal a rep's place. Either way, a rep with no sprint to go on stops the sync rather
+than guess. [GUIDE.md](GUIDE.md) walks through all of it with real output.
 
 ## What a sync does
 
 ```text
-CSV export ────┐
-               ├─▶ normalise ─▶ SprintSession ─▶ match ─▶ write ─▶ verify ─▶ ledger
-MyFreelap web ─┘                                            │
-        (optional, flagged off)      Mode A: attach ────────┤ intervals + fields + description
-                                     Mode B: create ────────┘ synthetic FIT upload, then the same
+MyFreelap workout data ─┐
+CSV export ─────────────┼─▶ normalise ─▶ SprintSession ─▶ match ─▶ write ─▶ verify ─▶ ledger
+MyFreelap web ──────────┘                                            │
+  (flagged off; #46)              Mode A: attach ────────────────────┤ intervals + fields + description
+                                  Mode B: create ────────────────────┘ synthetic FIT upload, then the same
 ```
 
 What lands on the activity:
@@ -68,8 +74,10 @@ What lands on the activity:
 - **Custom fields** `FlSessionId`, `FlRepCount`, `FlBestS`, `FlAvgS`, `FlDistanceM`.
 - **A description block** fenced by `<!-- freelap:start -->` … `<!-- freelap:end -->` holding a rep
   table with intermediate splits and max speed. Only that block is replaced on re-sync.
-- **`external_id`** `freelap:<sourceId>`, claimed only if the activity has none. An activity that
-  already belongs to a different Freelap session is refused before anything is written.
+- **`external_id`** `freelap:<sourceId>`, claimed only if the activity has none. A watch import
+  keeps its own, and then `FlSessionId` alone records which sessions the activity carries. An
+  activity that already belongs to a different Freelap session is refused before anything is
+  written.
 
 ## How it is put together
 
@@ -264,11 +272,10 @@ readiness probe: it checks database connectivity and that all migrations have be
 
 ## What still needs the real world
 
-- **Phase 0 discovery.** The MyFreelap endpoints and payload shapes in
-  [myfreelap-payloads.ts](src/ingest/myfreelap/myfreelap-payloads.ts) are an assumption, isolated so
-  a traffic capture is a one-file change. Every unexpected answer becomes an
-  `AdapterDegradedError`, the connection is marked degraded by the nightly canary, and the athlete
-  is steered back to CSV. The adapter stays off until `FREELAP_WEB_ADAPTER=on`.
+- **A live MyFreelap connection.** MyFreelap's real API is captured in
+  [docs/myfreelap-api.md](docs/myfreelap-api.md) and the CLI reads its data. The web app's adapter
+  predates that capture, does not match it, and stays off (`FREELAP_WEB_ADAPTER`). Fetching for an
+  athlete needs an OAuth client from Freelap (#46).
 - **The intervals.icu OAuth app** must be registered with intervals.icu (name, description,
   website, logo, privacy policy, redirect URIs). [PRIVACY.md](PRIVACY.md) is the policy to publish.
 - **Two intervals.icu shapes the code still gets wrong.** The endpoints were checked against the
