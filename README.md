@@ -7,13 +7,13 @@ intervals, summary custom fields and a human-readable rep table — then reads t
 reports every way it differs from what was intended.
 
 All six phases of [the design](freelap-intervals-icu-integration-design.md) are built: foundations,
-ingestion, match & write, verify & re-sync, and hardening. 588 tests, no Docker needed to run them.
+ingestion, match & write, verify & re-sync, and hardening. 624 tests, no Docker needed to run them.
 
 ## Quick start
 
 ```bash
 npm install
-npm run check                     # typecheck + 588 tests (Postgres runs in-process via PGlite)
+npm run check                     # typecheck + 624 tests (Postgres runs in-process via PGlite)
 
 cp .env.example .env              # then fill it in; see Configuration below
 npm run migrate                   # apply the SQL migrations
@@ -33,6 +33,23 @@ npm run sync -- plan csv-7000a729c534
 npm run sync -- push csv-7000a729c534      # or --new / --attach a12345 / --offset -12
 npm run sync -- verify csv-7000a729c534
 ```
+
+Several workouts timed during one watch recording — say block starts, flying sprints and a 60m
+set, each its own MyFreelap workout — go onto that one activity together (many-to-one):
+
+```bash
+npm run sync -- import blocks.csv flying.csv sixties.csv
+npm run sync -- push csv-aaa csv-bbb csv-ccc --attach i224804841
+```
+
+Each workout becomes a numbered set of intervals (`FL #2.1 · 60m · 9.48s`), the description block
+holds a table per workout, and the activity's external id names all of them. Re-sync the group as
+a group: syncing one of its workouts alone is refused, because it would erase the others.
+
+The MyFreelap app's own CSV export (share menu → *Export as CSV*) stamps a workout with one time,
+taken at its last rep, and gives no time per rep. When such a workout is attached to a watch
+recording, its reps are placed on the sprints the watch's speed trace shows, anchored on that
+stamp; if the recording has too few sprints, the sync is refused rather than guessed.
 
 ## What a sync does
 
