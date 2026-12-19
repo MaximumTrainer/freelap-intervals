@@ -265,6 +265,19 @@ Found 3 sprints in the recording for 5 reps of Workout - 19/12/2026 n3
 That usually means the wrong activity, or a watch that stopped recording. Check the activity's speed
 chart. If the reps are there but land a little off, `--offset` nudges them.
 
+**Placing reps more precisely.** A stride or a run-through between reps is also a sprint to the
+watch, and then a CSV-placed rep can land on it. MyFreelap's own API logs every rep to within
+seconds of its finish, and the CLI reads a saved copy of that data:
+
+```bash
+npm run sync -- import myfreelap-workouts.json
+```
+
+Each rep then goes on the sprint that finishes nearest its logged time. A rep with no sprint within
+a minute stops the sync rather than guess. The sessions are named `myfreelap-<workout id>`, not
+`csv-…`, so they are different sessions from the CSV ones: take the CSV sync off first (below).
+[docs/myfreelap-api.md](docs/myfreelap-api.md) describes the data and how it was captured.
+
 ### Re-syncing and its limits
 
 - **Re-running is safe.** If nothing changed, `push` answers `Already up to date` and writes nothing. Your intervals,
@@ -277,6 +290,14 @@ chart. If the reps are there but land a little off, `--offset` nudges them.
   many are in the way. `--replace-overlapping` removes just those; the rest, including Warmup and
   Cooldown, stay. You lose the stats intervals.icu had on the removed ones.
 - **The web app** still syncs one session at a time.
+- **Taking a sync back off.** `npm run sync -- unsync <activity-id>` removes every `FL #` interval
+  and the Freelap block, and frees the activity for other sessions. Your own intervals and notes
+  stay. The Freelap summary fields stay until the next sync overwrites them.
+
+  ```text
+  Removed 12 Freelap intervals and the Freelap block from activity i224804841
+    it no longer belongs to csv-396265373cb1, csv-063d780dde19, csv-07befdb4b9fa
+  ```
 
 ## Troubleshooting
 
