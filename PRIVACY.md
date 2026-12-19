@@ -5,6 +5,17 @@
 This app takes sprint sessions you recorded with a Freelap timing system and writes them into your
 own intervals.icu account. It exists to move your data from one place you control to another.
 
+## The hosted app
+
+The app at maximumtrainer.github.io/freelap-intervals/app/ is a static page: there is no server of
+ours behind it, and we receive nothing from it. Your intervals.icu athlete id and API key, your
+MyFreelap tokens, the workouts you import and the record of what was synced where are kept in your
+browser's own storage (IndexedDB) and sent only to intervals.icu and MyFreelap, over TLS, when you
+act. They never go into the page's address or a log. **Forget me** deletes all of it from that
+browser at once. The page loads its web fonts from Google Fonts, as the website does.
+
+The rest of this policy is about the server-run web app, for whoever operates one.
+
 ## What we hold, and why
 
 | Data | Why we have it | How long we keep it |

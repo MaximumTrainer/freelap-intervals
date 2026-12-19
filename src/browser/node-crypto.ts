@@ -21,9 +21,8 @@ export class Sha256 {
     return this
   }
 
-  digest(encoding: 'hex'): string {
-    if (encoding !== 'hex') throw new Error(`Only hex digests are available in the browser, not ${String(encoding)}`)
-
+  /** Hex is the only encoding the shared code reads a digest in, and so the only one offered. */
+  digest(_encoding: 'hex'): string {
     return [...sha256(concatenated(this.chunks))].map((byte) => byte.toString(16).padStart(2, '0')).join('')
   }
 }

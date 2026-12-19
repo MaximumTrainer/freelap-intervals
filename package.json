@@ -19,7 +19,8 @@
     "worker": "tsx src/worker/main.ts",
     "sync": "tsx src/cli/main.ts",
     "reseal": "tsx src/security/reseal-cli.ts",
-    "integration": "tsx scripts/integration-test.ts"
+    "integration": "tsx scripts/integration-test.ts",
+    "build:pages": "tsx scripts/build-pages.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

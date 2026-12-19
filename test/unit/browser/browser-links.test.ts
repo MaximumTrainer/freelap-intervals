@@ -8,7 +8,11 @@ import { IndexedDbSessionRepository } from '~/browser/indexed-db-storage'
 import { aSession } from '../../support/builders'
 
 const anIntervalsIcuLink = { athleteId: 'i1234', apiKey: 'athletes-own-api-key', athleteName: 'Test Athlete' }
-const someMyFreelapTokens = { accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: '2026-12-19T13:00:00.000Z' }
+const someMyFreelapTokens = {
+  accessToken: 'access-1',
+  refreshToken: 'refresh-1',
+  expiresAt: '2026-12-19T13:00:00.000Z',
+}
 
 const aBrowser = async () => {
   const factory = new IDBFactory()

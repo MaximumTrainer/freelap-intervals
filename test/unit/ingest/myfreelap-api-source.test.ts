@@ -19,7 +19,7 @@ const aMyFreelap = (statuses: number[] = []) => {
     const request = new Request(input, init)
     seen.push({ url: request.url, authorization: request.headers.get('authorization') })
     const status = statuses.shift() ?? 200
-    if (status !== 200) return new Response('{"error":"unauthorized"}', { status, headers: { 'content-type': 'application/json' } })
+    if (status !== 200) return Response.json({ error: 'unauthorized' }, { status })
 
     return new Response(csvFixture('myfreelap-api-history.json'), { headers: { 'content-type': 'application/json' } })
   }
@@ -40,10 +40,13 @@ const tokensInTurn = (...tokens: string[]): MyFreelapAccess & { renewals: number
   return access
 }
 
+const anApiSource = (fetch: typeof globalThis.fetch) =>
+  new MyFreelapApiSource({ access: tokensInTurn('access-1'), timezone: 'Europe/London', fetch })
+
 describe('reading workouts from MyFreelap\'s own API', () => {
   it('asks once for every workout, with the athlete\'s bearer token, from MyFreelap\'s production host', async () => {
     const myfreelap = aMyFreelap()
-    const source = new MyFreelapApiSource({ access: tokensInTurn('access-1'), timezone: 'Europe/London', fetch: myfreelap.fetch })
+    const source = anApiSource(myfreelap.fetch)
 
     await source.listSessions(december)
     await source.getSession('b104b0e7-1e9f-4ee7-a2c0-0d8fb58cb105')
@@ -112,8 +115,9 @@ describe('reading workouts from MyFreelap\'s own API', () => {
   })
 
   it('names a session it was asked for that MyFreelap does not hold', async () => {
-    const source = new MyFreelapApiSource({ access: tokensInTurn('access-1'), timezone: 'Europe/London', fetch: aMyFreelap().fetch })
+    const source = anApiSource(aMyFreelap().fetch)
 
-    await expect(source.getSession('no-such-workout')).rejects.toThrow('MyFreelap holds no timed workout no-such-workout')
+    await expect(source.getSession('no-such-workout'))
+      .rejects.toThrow('MyFreelap holds no timed workout no-such-workout')
   })
 })

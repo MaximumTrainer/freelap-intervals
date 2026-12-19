@@ -10,7 +10,7 @@ const aTokenEndpoint = (answer: unknown = {
   token_type: 'Bearer',
   expires_in: 3600,
 }, status = 200) => {
-  const posted: { url: string; form: Record<string, string>; contentType: string | null }[] = []
+  const posted: Array<{ url: string; form: Record<string, string>; contentType: string | null }> = []
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init)
     posted.push({
@@ -78,7 +78,11 @@ describe('signing in to MyFreelap from the athlete\'s browser, with PKCE and no 
         redirect_uri: 'https://maximumtrainer.github.io/freelap-intervals/app/',
       },
     }])
-    expect(tokens).toEqual({ accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: '2026-12-19T13:00:00.000Z' })
+    expect(tokens).toEqual({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      expiresAt: '2026-12-19T13:00:00.000Z',
+    })
   })
 
   it('renews with the refresh token, keeping the old one when MyFreelap sends no new one', async () => {
@@ -86,7 +90,11 @@ describe('signing in to MyFreelap from the athlete\'s browser, with PKCE and no 
 
     const tokens = await anAuthorization(endpoint.fetch).refresh('refresh-1')
 
-    expect(endpoint.posted[0]?.form).toEqual({ grant_type: 'refresh_token', refresh_token: 'refresh-1', client_id: 'pages-client' })
+    expect(endpoint.posted[0]?.form).toEqual({
+      grant_type: 'refresh_token',
+      refresh_token: 'refresh-1',
+      client_id: 'pages-client',
+    })
     expect(tokens).toEqual({ accessToken: 'access-2', refreshToken: 'refresh-1', expiresAt: null })
   })
 

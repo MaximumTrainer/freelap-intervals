@@ -68,12 +68,22 @@ The CSV export stamps only a workout's last rep. On the morning of 19/12, laying
 of sprints nearest that stamp put two of twelve on a stride run between reps. `mills` puts each rep
 within seconds of its own finish, so each now goes on the sprint nearest its logged time.
 
+## Calls from a browser
+
+From a page on `https://maximumtrainer.github.io`, on 2026-12-19, `GET /v1/workouts` with a bearer
+token and `POST /oauth2/token` both came back as readable answers (`401` and `400` for made-up
+values), where a host that does not allow cross-origin calls failed the fetch outright. The hosted
+app (#48) calls MyFreelap straight from the athlete's browser, with no proxy.
+
 ## What still stands in the way of a live adapter
 
-- **Sign-in.** The app signs in through OAuth with PKCE in the athlete's browser. A server-side
-  adapter would need a client registered with Freelap, or would have to hold the athlete's
-  tokens. Design §4.2 forbids background use of an athlete's credentials, and the terms of
-  MyFreelap's API were not found. Ask Freelap before building it.
+- **Sign-in.** The app signs in through OAuth with PKCE in the athlete's browser, and so does the
+  hosted app (`src/auth/myfreelap-authorization.ts`): a public client with no secret, the tokens
+  kept in the athlete's browser. What is missing is the client itself: Freelap must register one,
+  with the hosted app's address as its redirect URI, and say where its sign-in page is (the
+  authorize address was not captured; the app's own sign-in was not watched). Design §4.2 forbids
+  background use of an athlete's credentials, and the terms of MyFreelap's API were not found. Ask
+  Freelap before switching it on (#46).
 - **Fragility.** The API is private and versioned only by its path. The fixtures above are the
   contract test's ground truth: if a field moves, the reader stops with `AdapterDegradedError`
   naming it.

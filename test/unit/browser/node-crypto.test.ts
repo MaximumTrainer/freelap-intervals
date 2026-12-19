@@ -10,7 +10,7 @@ describe('the browser stand-in for node:crypto, which the content hashes are com
     ['a short text', 'abc'],
     ['exactly one block', 'a'.repeat(64)],
     ['a block boundary less the padding', 'b'.repeat(55)],
-    ['several blocks', JSON.stringify({ block: 'FL #1 · 30m · 3.42s', reps: Array.from({ length: 40 }, (_, at) => at) })],
+    ['several blocks', JSON.stringify({ block: 'FL #1 · 30m · 3.42s', reps: Array.from({ length: 40 }, () => 3.42) })],
     ['text beyond ASCII', 'Speed Endurance — 5×60m @ 90–95% 🏃'],
   ])('hashes %s exactly as Node does', (_, text) => {
     expect(createHash('sha256').update(text).digest('hex')).toBe(nodeCreateHash('sha256').update(text).digest('hex'))

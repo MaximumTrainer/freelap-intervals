@@ -27,6 +27,7 @@ Sources, checked on 2026-12-19:
 | R7 | Upload | `POST /api/v1/athlete/{id}/activities`, multipart field `file`: FIT, TCX, GPX, or a zip/gz of them. `name`, `description`, `device_name`, `external_id` and `paired_event_id` are query parameters. What happens when an `external_id` is repeated is not documented and still needs a real test (#37). | spec, forum |
 | R8 | Rate limits | Not documented in the spec or the forum. None were hit by the live run. The client's backoff on `429` and `Retry-After` stays as written until #37 observes one. | — |
 | R9 | Pagination | `GET /api/v1/athlete/{id}/activities` takes `oldest` (required), `newest` and `limit`, and returns newest first. There is no page token, so a range returns everything in it unless `limit` is set. | spec |
+| R10 | Calls from a browser | The API answers cross-origin calls from a page on another origin, `Authorization` header and multipart upload included: from `https://maximumtrainer.github.io` on 2026-12-19, `GET /api/v1/athlete/0` and `POST …/activities` with a made-up key came back as readable `401` and `500` answers, where a host that does not allow it (github.com) failed the fetch outright. The hosted app (#48) needs no proxy. | live |
 
 ## Wrong assumptions found
 

@@ -115,7 +115,12 @@ export class FakeMyFreelapServer {
     const accessToken = `access-${this.issued}`
     this.accessTokens.add(accessToken)
 
-    return { access_token: accessToken, refresh_token: `refresh-${this.issued}`, token_type: 'Bearer', expires_in: 3600 }
+    return {
+      access_token: accessToken,
+      refresh_token: `refresh-${this.issued}`,
+      token_type: 'Bearer',
+      expires_in: 3600,
+    }
   }
 }
 

@@ -92,7 +92,8 @@ export class MyFreelapAuthorization {
     const body = await response.json().catch(() => ({})) as Record<string, unknown>
     if (!response.ok || typeof body.access_token !== 'string') {
       const reason = typeof body.error === 'string' ? ` ${body.error}` : ''
-      throw new MyFreelapSignInError(`MyFreelap refused the sign-in (${response.status}${reason}). Link MyFreelap again.`)
+      const refused = `MyFreelap refused the sign-in (${response.status}${reason}).`
+      throw new MyFreelapSignInError(`${refused} Link MyFreelap again.`)
     }
 
     return {

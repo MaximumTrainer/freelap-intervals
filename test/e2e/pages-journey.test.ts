@@ -62,7 +62,8 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
   }
 
   const workoutRows = async (): Promise<string[]> =>
-    page.$$eval('#workouts tbody tr', (rows) => rows.map((row) => (row.textContent ?? '').replace(/\s+/g, ' ').trim()))
+    page.$$eval('#workouts tbody tr', (rows) => rows.map((row) =>
+      [...row.querySelectorAll('td')].map((cell) => (cell.textContent ?? '').trim()).filter(Boolean).join(' ')))
 
   const selectThisMorning = async (): Promise<void> => {
     for (const name of ['Workout - 19/12/2026', 'Workout - 19/12/2026 n2', 'Workout - 19/12/2026 n3']) {
