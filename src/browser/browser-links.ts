@@ -3,11 +3,17 @@ import type { PendingSignIn } from '~/auth/pkce'
 
 import type { BrowserDatabase } from './browser-database'
 
-/** The athlete's own intervals.icu API key, which they pasted in, and the athlete it opens. */
-export interface IntervalsIcuLink {
-  readonly athleteId: string
-  readonly apiKey: string
-  readonly athleteName: string
+/**
+ * How this browser acts for the athlete on intervals.icu: the token their own sign-in gave, or the
+ * API key they pasted in, which stays as the way in until the public app is registered (#34).
+ */
+export type IntervalsIcuLink =
+  | { readonly kind: 'oauth'; readonly athleteId: string; readonly accessToken: string; readonly athleteName: string }
+  | { readonly kind: 'apiKey'; readonly athleteId: string; readonly apiKey: string; readonly athleteName: string }
+
+/** A sign-in in flight, and which service it was started with, since both send the athlete back here. */
+export interface PendingProviderSignIn extends PendingSignIn {
+  readonly provider: 'intervals.icu' | 'myfreelap'
 }
 
 const INTERVALS_ICU = 'intervals.icu'
@@ -38,13 +44,13 @@ export class BrowserLinks {
     await this.database.put('links', tokens, MYFREELAP)
   }
 
-  async rememberPendingSignIn(pending: PendingSignIn): Promise<void> {
+  async rememberPendingSignIn(pending: PendingProviderSignIn): Promise<void> {
     await this.database.put('links', pending, PENDING_SIGN_IN)
   }
 
   /** The sign-in in flight, removed as it is read: a code can be exchanged once. */
-  async takePendingSignIn(): Promise<PendingSignIn | null> {
-    const pending = await this.database.get<PendingSignIn>('links', PENDING_SIGN_IN)
+  async takePendingSignIn(): Promise<PendingProviderSignIn | null> {
+    const pending = await this.database.get<PendingProviderSignIn>('links', PENDING_SIGN_IN)
     await this.database.remove('links', PENDING_SIGN_IN)
 
     return pending

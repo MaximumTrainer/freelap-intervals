@@ -7,26 +7,28 @@ intervals, summary custom fields and a human-readable rep table — then reads t
 reports every way it differs from what was intended.
 
 All six phases of [the design](freelap-intervals-icu-integration-design.md) are built: foundations,
-ingestion, match & write, verify & re-sync, and hardening. 712 tests, no Docker needed to run them.
+ingestion, match & write, verify & re-sync, and hardening. 718 tests, no Docker needed to run them.
 
 ## Quick start
 
 **The easiest way to sync is the hosted app: [https://maximumtrainer.github.io/freelap-intervals/app/](https://maximumtrainer.github.io/freelap-intervals/app/).** Nothing to install and no
-server of ours in between. Paste your intervals.icu athlete id and API key, then fetch your workouts
+server of ours in between. Sign in with intervals.icu (or paste your athlete id and API key), then fetch your workouts
 from MyFreelap or drop the workouts file MyFreelap's web app downloads, tick the workouts, check the
 plan and sync. The page runs the same matching, writing and verifying code as the CLI, in your
 browser, and keeps your key and your workouts in that browser only; **Forget me** deletes them.
 [GUIDE.md → The hosted app](GUIDE.md#the-hosted-app) walks through it.
 
-Signing in to MyFreelap from the page waits on a client from Freelap (#46): until then the page
-offers the saved-file import alone. Both intervals.icu and MyFreelap's API answer the page's
+**Sign in with intervals.icu** needs this project's intervals.icu app registered as a public client
+(#34): until its id is set as the `INTERVALS_ICU_PUBLIC_CLIENT_ID` repository variable, the page
+links intervals.icu by API key. Signing in to MyFreelap from the page waits on a client from
+Freelap (#46): until then the page offers the saved-file import alone. Both intervals.icu and MyFreelap's API answer the page's
 cross-origin calls, so no proxy is needed (checked from the Pages origin on 2026-12-19, #48).
 
 To work on the code:
 
 ```bash
 npm install
-npm run check                     # typecheck + 712 tests (Postgres runs in-process via PGlite)
+npm run check                     # typecheck + 718 tests (Postgres runs in-process via PGlite)
 
 cp .env.example .env              # then fill it in; see Configuration below
 npm run migrate                   # apply the SQL migrations
@@ -261,13 +263,18 @@ CI runs `npm run check` on every push and pull request (Node 20 and 22). It must
    mitigation, but intervals.icu's interval model has no tag or free-form field to carry one
    (confirmed against its OpenAPI spec, see [docs/intervals-icu-api.md](docs/intervals-icu-api.md)),
    so this edge case is documented rather than prevented.
-10. **The hosted app links intervals.icu by the athlete's own API key, not OAuth (#48 R4).** A page
-   on GitHub Pages is public, so it cannot hold the OAuth app's client secret, and intervals.icu's
-   token exchange needs one; exchanging the code would need a server of ours, which GitHub Pages
-   cannot host. The athlete pastes the athlete id and API key from intervals.icu's Developer
-   Settings, as the CLI takes them. They are kept in that browser's IndexedDB only, sent to
-   intervals.icu alone, and deleted by **Forget me**. MyFreelap, by contrast, signs in with PKCE,
-   which needs no secret, once Freelap issues a client (#46).
+10. **The hosted app signs in to intervals.icu as a public OAuth client with PKCE, not with a client
+   secret (#48 R4).** A page on GitHub Pages is public, so it cannot hold a client secret.
+   intervals.icu accepts an app flagged public that proves each code with PKCE instead (its "OAuth
+   support" forum post), and its token endpoint answers a page on another origin (probed from the
+   Pages origin on 2026-12-19), so the whole flow runs in the athlete's browser
+   ([intervals-icu-sign-in.ts](src/auth/intervals-icu-sign-in.ts)). That needs its own app,
+   registered as public with the Pages app's address as its redirect URI; the server-run web app
+   keeps its confidential app. Until it is registered (#34) the page links by the athlete's own API
+   key, as the CLI does, and keeps that as an alternative afterwards. Either credential is kept in
+   that browser's IndexedDB only, sent to intervals.icu alone, and **Forget me** deletes it, handing
+   a signed-in token back to intervals.icu first. MyFreelap signs in the same way once Freelap
+   issues a client (#46).
 
 ## Deployment
 
@@ -304,6 +311,10 @@ readiness probe: it checks database connectivity and that all migrations have be
   sign-in page go into the Pages build as the repository variables `FREELAP_CLIENT_ID` and
   `FREELAP_AUTHORIZE_URL`. The server-side web app's adapter predates the capture, does not match
   it, and stays off (`FREELAP_WEB_ADAPTER`).
+- **The intervals.icu public client for the hosted app** must be registered (intervals.icu/oauth/apply),
+  flagged public, with `https://maximumtrainer.github.io/freelap-intervals/app/` as its redirect
+  URI. Its client id goes in the `INTERVALS_ICU_PUBLIC_CLIENT_ID` repository variable; it is not a
+  secret.
 - **The intervals.icu OAuth app** must be registered with intervals.icu (name, description,
   website, logo, privacy policy, redirect URIs). [PRIVACY.md](PRIVACY.md) is the policy to publish.
 - **A live check of OAuth and webhooks.** The endpoints were checked against the live API (see

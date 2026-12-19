@@ -130,7 +130,9 @@ export class FakeIntervalsIcuServer {
         if (request.method === 'OPTIONS') return send(response, 204, null)
       }
       if (url.pathname === '/oauth/authorize') return this.authorize(url, response)
-      if (url.pathname === '/api/oauth/token') return this.token(new URLSearchParams((await readBody(request)).toString()), response)
+      if (url.pathname === '/api/oauth/token') {
+        return this.token(new URLSearchParams((await readBody(request)).toString()), response)
+      }
       if (!request.headers.authorization) return send(response, 401, { error: 'no credentials' })
       if (this.accessWithdrawn && request.headers.authorization.startsWith('Bearer ')) {
         return send(response, 401, { error: 'access withdrawn' })

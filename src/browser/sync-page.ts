@@ -37,7 +37,7 @@ export class SyncPage {
   async start(): Promise<void> {
     this.listen()
     await this.attempt(async () => {
-      await this.finishMyFreelapSignIn()
+      await this.finishSignIn()
       await this.showLinks()
       await this.showWorkouts()
     })
@@ -48,6 +48,7 @@ export class SyncPage {
       event.preventDefault()
       return this.linkIntervalsIcu()
     })
+    this.on('#sign-in-icu', 'click', () => this.beginIntervalsIcuSignIn())
     this.on('#link-myfreelap', 'click', () => this.beginMyFreelapSignIn())
     this.on('#fetch-workouts', 'click', () => this.fetchWorkouts())
     this.on('#workouts-file', 'change', () => this.readWorkoutsFile())
@@ -57,14 +58,17 @@ export class SyncPage {
     this.on('#forget-me', 'click', () => this.forgetMe())
   }
 
+  /** The fallback until the public app is registered (#34): the athlete's own API key, checked first. */
   private async linkIntervalsIcu(): Promise<void> {
     const athleteId = this.input('#icu-athlete-id').value.trim()
     const keyInput = this.input('#icu-api-key')
-    const athlete = await this.options.runtime.intervalsIcuWithKey(keyInput.value.trim()).athlete(athleteId)
+    const apiKey = keyInput.value.trim()
+    const athlete = await this.options.runtime.intervalsIcuWith({ kind: 'apiKey', key: apiKey }).athlete(athleteId)
 
     await (await this.options.runtime.links()).linkIntervalsIcu({
+      kind: 'apiKey',
       athleteId: athlete.id,
-      apiKey: keyInput.value.trim(),
+      apiKey,
       athleteName: athlete.name,
     })
     keyInput.value = ''
@@ -72,31 +76,53 @@ export class SyncPage {
     await this.showWorkouts()
   }
 
+  private async beginIntervalsIcuSignIn(): Promise<void> {
+    const signIn = this.options.runtime.intervalsIcuSignIn()
+    if (!signIn) return
+
+    const { url, pending } = await signIn.begin()
+    await (await this.options.runtime.links()).rememberPendingSignIn({ provider: 'intervals.icu', ...pending })
+    this.options.navigate(url)
+  }
+
   private async beginMyFreelapSignIn(): Promise<void> {
     const authorization = this.options.runtime.myFreelapAuthorization()
     if (!authorization) return
 
     const { url, pending } = await authorization.begin()
-    await (await this.options.runtime.links()).rememberPendingSignIn(pending)
+    await (await this.options.runtime.links()).rememberPendingSignIn({ provider: 'myfreelap', ...pending })
     this.options.navigate(url)
   }
 
-  /** MyFreelap has sent the athlete back with a code: exchange it, then take it out of the address. */
-  private async finishMyFreelapSignIn(): Promise<void> {
+  /**
+   * intervals.icu or MyFreelap has sent the athlete back with a code: take it out of the address,
+   * check it answers a sign-in this page started, and exchange it with that sign-in's verifier.
+   */
+  private async finishSignIn(): Promise<void> {
     const address = new URL(this.options.address)
     const code = address.searchParams.get('code')
     const state = address.searchParams.get('state')
     if (!code && !state) return
 
     this.options.replaceAddress(`${address.origin}${address.pathname}`)
-    const pending = await (await this.options.runtime.links()).takePendingSignIn()
-    const authorization = this.options.runtime.myFreelapAuthorization()
-    if (!code || pending?.state !== state || !authorization) {
-      throw new Error('That MyFreelap sign-in was not started from this page, so it was not used. Sign in again.')
+    const links = await this.options.runtime.links()
+    const pending = await links.takePendingSignIn()
+    if (!code || pending?.state !== state) {
+      throw new Error('That sign-in was not started from this page, so it was not used. Sign in again.')
     }
 
-    const tokens = await authorization.complete(code, pending.verifier)
-    await (await this.options.runtime.links()).linkMyFreelap(tokens)
+    if (pending.provider === 'intervals.icu') {
+      const signedIn = await this.require(this.options.runtime.intervalsIcuSignIn()).complete(code, pending.verifier)
+      await links.linkIntervalsIcu({ kind: 'oauth', ...signedIn })
+      return
+    }
+    const authorization = this.require(this.options.runtime.myFreelapAuthorization())
+    await links.linkMyFreelap(await authorization.complete(code, pending.verifier))
+  }
+
+  private require<T>(signIn: T | null): T {
+    if (!signIn) throw new Error('This page can no longer sign in there. Sign in again.')
+    return signIn
   }
 
   private async fetchWorkouts(): Promise<void> {
@@ -180,7 +206,11 @@ export class SyncPage {
     const icu = await links.intervalsIcu()
     const myfreelap = await links.myFreelap()
     const canSignIn = this.options.runtime.myFreelapAuthorization() !== null
+    const canSignInToIcu = this.options.runtime.intervalsIcuSignIn() !== null
 
+    this.element('#sign-in-icu').hidden = !canSignInToIcu
+    this.element('#icu-sign-in-unavailable').hidden = canSignInToIcu
+    ;(this.element('#icu-api-key-form') as HTMLDetailsElement).open = !canSignInToIcu
     this.showStatus('#icu-status', icu ? `Linked to intervals.icu as ${icu.athleteName || icu.athleteId}` : null)
     this.showStatus('#myfreelap-status', myfreelap ? 'Linked to MyFreelap' : null)
     this.element('#link-myfreelap').hidden = !canSignIn

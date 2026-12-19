@@ -7,7 +7,18 @@ import { IndexedDbSessionRepository } from '~/browser/indexed-db-storage'
 
 import { aSession } from '../../support/builders'
 
-const anIntervalsIcuLink = { athleteId: 'i1234', apiKey: 'athletes-own-api-key', athleteName: 'Test Athlete' }
+const anIntervalsIcuLink = {
+  kind: 'apiKey',
+  athleteId: 'i1234',
+  apiKey: 'athletes-own-api-key',
+  athleteName: 'Test Athlete',
+} as const
+const anIntervalsIcuSignIn = {
+  kind: 'oauth',
+  athleteId: 'i1234',
+  accessToken: 'access-1',
+  athleteName: 'Test Athlete',
+} as const
 const someMyFreelapTokens = {
   accessToken: 'access-1',
   refreshToken: 'refresh-1',
@@ -41,11 +52,24 @@ describe('the accounts an athlete has linked, kept only in their own browser', (
     expect(await reopened.myFreelap()).toEqual(someMyFreelapTokens)
   })
 
+  it('remembers an intervals.icu sign-in by its token, in place of a key', async () => {
+    const { links } = await aBrowser()
+    await links.linkIntervalsIcu(anIntervalsIcuLink)
+
+    await links.linkIntervalsIcu(anIntervalsIcuSignIn)
+
+    expect(await links.intervalsIcu()).toEqual(anIntervalsIcuSignIn)
+  })
+
   it('hands back a sign-in in flight once, so a replayed redirect cannot use it again', async () => {
     const { links } = await aBrowser()
-    await links.rememberPendingSignIn({ state: 'state-1', verifier: 'verifier-1' })
+    await links.rememberPendingSignIn({ provider: 'intervals.icu', state: 'state-1', verifier: 'verifier-1' })
 
-    expect(await links.takePendingSignIn()).toEqual({ state: 'state-1', verifier: 'verifier-1' })
+    expect(await links.takePendingSignIn()).toEqual({
+      provider: 'intervals.icu',
+      state: 'state-1',
+      verifier: 'verifier-1',
+    })
     expect(await links.takePendingSignIn()).toBeNull()
   })
 

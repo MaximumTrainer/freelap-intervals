@@ -36,10 +36,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Both values are public by design (a PKCE client has no secret). Unset until Freelap issues
-      # a client (#46), in which case the page offers the saved-workouts import alone.
+      # All public by design (a PKCE client has no secret). Unset, the page links intervals.icu by
+      # API key (#34) and offers the saved-workouts import instead of a MyFreelap sign-in (#46).
       - run: npm run build:pages
         env:
+          INTERVALS_ICU_PUBLIC_CLIENT_ID: ${{ vars.INTERVALS_ICU_PUBLIC_CLIENT_ID }}
           FREELAP_CLIENT_ID: ${{ vars.FREELAP_CLIENT_ID }}
           FREELAP_AUTHORIZE_URL: ${{ vars.FREELAP_AUTHORIZE_URL }}
       - uses: actions/configure-pages@v5

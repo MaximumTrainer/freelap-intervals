@@ -35,12 +35,20 @@
     <div class="lands-card">
       <h4>intervals.icu</h4>
       <p id="icu-status" class="status">Not linked</p>
-      <form id="icu-form" class="link-form">
-        <label>Athlete id <input id="icu-athlete-id" name="athlete-id" autocomplete="off" placeholder="i12345" required></label>
-        <label>API key <input id="icu-api-key" name="api-key" type="password" autocomplete="off" required></label>
-        <p class="hint">Both are on intervals.icu under Settings, Developer Settings.</p>
-        <button id="link-icu" type="submit" class="action">Link intervals.icu</button>
-      </form>
+      <button id="sign-in-icu" type="button" class="action" hidden>Sign in with intervals.icu</button>
+      <p id="icu-sign-in-unavailable" class="hint" hidden>
+        Signing in with intervals.icu from here waits on the app's registration with intervals.icu.
+        Until then, link it with your API key.
+      </p>
+      <details id="icu-api-key-form">
+        <summary>Or use an API key</summary>
+        <form id="icu-form" class="link-form">
+          <label>Athlete id <input id="icu-athlete-id" name="athlete-id" autocomplete="off" placeholder="i12345" required></label>
+          <label>API key <input id="icu-api-key" name="api-key" type="password" autocomplete="off" required></label>
+          <p class="hint">Both are on intervals.icu under Settings, Developer Settings.</p>
+          <button id="link-icu" type="submit" class="action">Link intervals.icu</button>
+        </form>
+      </details>
     </div>
     <div class="lands-card">
       <h4>MyFreelap</h4>
@@ -94,7 +102,7 @@
     <a href="https://github.com/MaximumTrainer/freelap-intervals/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy</a>
     <a href="https://github.com/MaximumTrainer/freelap-intervals" target="_blank" rel="noopener">GitHub</a>
   </div>
-  <p>Forget me deletes every key, token and workout this page keeps in your browser.</p>
+  <p>Forget me deletes every key, token and workout this page keeps in your browser, and hands an intervals.icu sign-in back to intervals.icu.</p>
 </div>
 
 </body>

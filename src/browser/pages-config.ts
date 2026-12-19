@@ -4,7 +4,13 @@
  * (PKCE, no secret), and the rest are addresses.
  */
 export interface PagesConfig {
-  readonly intervalsIcuBaseUrl: string
+  readonly intervalsIcu: {
+    readonly baseUrl: string
+    readonly authorizeUrl: string
+    readonly tokenUrl: string
+    /** An intervals.icu app flagged public; null until it is registered (#34), leaving the API key. */
+    readonly clientId: string | null
+  }
   readonly myfreelap: {
     readonly apiBaseUrl: string
     readonly tokenUrl: string
@@ -15,7 +21,12 @@ export interface PagesConfig {
 }
 
 export const DEFAULT_PAGES_CONFIG: PagesConfig = {
-  intervalsIcuBaseUrl: 'https://intervals.icu',
+  intervalsIcu: {
+    baseUrl: 'https://intervals.icu',
+    authorizeUrl: 'https://intervals.icu/oauth/authorize',
+    tokenUrl: 'https://intervals.icu/api/oauth/token',
+    clientId: null,
+  },
   myfreelap: {
     apiBaseUrl: 'https://api.prod.freelap.com',
     tokenUrl: 'https://api.prod.freelap.com/oauth2/token',

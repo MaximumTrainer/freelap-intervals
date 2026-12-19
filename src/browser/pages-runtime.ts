@@ -1,5 +1,7 @@
 import { SyncApplication } from '~/app/sync-application'
+import { IntervalsIcuSignIn } from '~/auth/intervals-icu-sign-in'
 import { MyFreelapAuthorization } from '~/auth/myfreelap-authorization'
+import type { Credentials } from '~/icu/http-intervals-icu-client'
 import { HttpIntervalsIcuClient } from '~/icu/http-intervals-icu-client'
 import type { IntervalsIcuClient } from '~/icu/intervals-icu-client'
 import type { MyFreelapAccess } from '~/ingest/myfreelap/myfreelap-api-source'
@@ -41,11 +43,11 @@ export class PagesRuntime {
     return new BrowserLinks(await this.openDatabase())
   }
 
-  /** An intervals.icu client for an API key the athlete has typed, before it is kept anywhere. */
-  intervalsIcuWithKey(apiKey: string): IntervalsIcuClient {
+  /** An intervals.icu client for credentials the athlete has just given, before they are kept anywhere. */
+  intervalsIcuWith(credentials: Credentials): IntervalsIcuClient {
     return new HttpIntervalsIcuClient({
-      baseUrl: this.options.config.intervalsIcuBaseUrl,
-      credentials: { kind: 'apiKey', key: apiKey },
+      baseUrl: this.options.config.intervalsIcu.baseUrl,
+      credentials,
       customFieldCodes: FREELAP_CUSTOM_FIELDS.map((field) => field.code),
     })
   }
@@ -56,7 +58,9 @@ export class PagesRuntime {
     if (!link) return null
 
     const database = await this.openDatabase()
-    const icu = this.intervalsIcuWithKey(link.apiKey)
+    const icu = this.intervalsIcuWith(link.kind === 'oauth'
+      ? { kind: 'oauth', accessToken: link.accessToken }
+      : { kind: 'apiKey', key: link.apiKey })
     const app = new SyncApplication({
       icu,
       ledger: new IndexedDbSyncLedger(database),
@@ -66,6 +70,20 @@ export class PagesRuntime {
     })
 
     return { app, icu, link }
+  }
+
+  /** Null when this build has no intervals.icu public client, which is the case until it is registered (#34). */
+  intervalsIcuSignIn(): IntervalsIcuSignIn | null {
+    const { clientId, authorizeUrl, tokenUrl, baseUrl } = this.options.config.intervalsIcu
+    if (!clientId) return null
+
+    return new IntervalsIcuSignIn({
+      clientId,
+      authorizeUrl,
+      tokenUrl,
+      redirectUri: this.options.redirectUri,
+      disconnectUrl: `${baseUrl}/api/v1/disconnect-app`,
+    })
   }
 
   /** Null when this build has no MyFreelap client, which is the case until Freelap issues one (#46). */
@@ -90,10 +108,20 @@ export class PagesRuntime {
     })
   }
 
-  /** Deletes everything this browser holds for the athlete. The next use opens a fresh, empty store. */
+  /**
+   * Deletes everything this browser holds for the athlete, and hands a signed-in token back to
+   * intervals.icu first. The local deletion happens even if intervals.icu cannot be reached; that
+   * failure is then reported, so the athlete knows to remove the app in intervals.icu themselves.
+   */
   async forgetEverything(): Promise<void> {
-    await (await this.links()).forgetEverything()
-    this.database = null
+    const links = await this.links()
+    const link = await links.intervalsIcu()
+    try {
+      if (link?.kind === 'oauth') await this.intervalsIcuSignIn()?.withdraw(link.accessToken)
+    } finally {
+      await links.forgetEverything()
+      this.database = null
+    }
   }
 
   private myFreelapAccess(links: BrowserLinks): MyFreelapAccess {

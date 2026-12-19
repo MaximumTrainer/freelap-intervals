@@ -41,13 +41,13 @@ export async function buildPages(options: BuildPagesOptions): Promise<void> {
 }
 
 /**
- * Reads the only two values a Pages build takes from its environment, both public by design:
- * the MyFreelap client id and where MyFreelap's sign-in page is. Nothing else in the environment
+ * Reads the only values a Pages build takes from its environment, all public by design: the
+ * intervals.icu public client's id, the MyFreelap client id, and where MyFreelap's sign-in page is. Nothing else in the environment
  * can reach the bundle, which is what keeps a build machine's secrets out of a public page.
  */
 export function pagesConfigFromEnvironment(env: Readonly<Record<string, string | undefined>>): PagesConfig {
   return {
-    ...DEFAULT_PAGES_CONFIG,
+    intervalsIcu: { ...DEFAULT_PAGES_CONFIG.intervalsIcu, clientId: env.INTERVALS_ICU_PUBLIC_CLIENT_ID || null },
     myfreelap: {
       ...DEFAULT_PAGES_CONFIG.myfreelap,
       clientId: env.FREELAP_CLIENT_ID || null,
