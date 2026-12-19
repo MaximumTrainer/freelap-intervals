@@ -82,6 +82,15 @@ describe('placing reps the MyFreelap app logged a rough time for', () => {
     ])
   })
 
+  it('tells a sprint from a jog when the workout was set up with no distance', () => {
+    const session = aLoggedSession({ loggedAtS: [1480, 2228], distanceM: null })
+
+    expect(placeRepsOnEfforts(session, sixSprints, ACTIVITY_START_MS)).toEqual([
+      { startS: 1473, endS: 1478 },
+      { startS: 2216, endS: 2221 },
+    ])
+  })
+
   it('gives up when a logged time has no sprint within a minute of it', () => {
     const session = aLoggedSession({ loggedAtS: [976, 1400] })
 
@@ -91,13 +100,13 @@ describe('placing reps the MyFreelap app logged a rough time for', () => {
   })
 })
 
-function aLoggedSession(shape: { loggedAtS: readonly number[] }) {
+function aLoggedSession(shape: { loggedAtS: readonly number[]; distanceM?: null }) {
   const reps = shape.loggedAtS.map((atS, offset) =>
     aRep({
       index: offset + 1,
       totalS: 5,
-      distanceM: 30,
-      avgSpeedMps: 6,
+      distanceM: shape.distanceM === null ? null : 30,
+      avgSpeedMps: shape.distanceM === null ? null : 6,
       recordedAt: new Date(ACTIVITY_START_MS + atS * 1000).toISOString(),
     }),
   )

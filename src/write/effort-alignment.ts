@@ -20,6 +20,8 @@ const MAX_DIP_S = 2
 /** A watch reads a sprint's speed low and late; half the Freelap average still clears any jog. */
 const THRESHOLD_SHARE_OF_REP_SPEED = 0.5
 const TIME_PRECISION = 3
+/** Where a rep's own speed is unknown: above a jog (1–3.5 m/s on real recordings), below a sprint (7–8). */
+const SPRINT_FLOOR_MPS = 4.5
 /** The app logs a result within seconds of the finish; a sprint further off than this is another rep. */
 const MAX_LOGGED_GAP_S = 60
 
@@ -140,8 +142,13 @@ function nearestLogged(
   return chosen
 }
 
+/**
+ * Half the slowest rep's speed. A rep with no distance has no speed of its own, so it is taken
+ * as at least a sprint's floor: faster than any jog between reps, slower than any timed sprint.
+ */
 function thresholdFor(session: SprintSession): number {
   const speeds = session.reps.map((rep) => rep.avgSpeedMps ?? speedFrom(rep.distanceM ?? 0, rep.totalS))
+  const slowestMps = Math.min(...speeds)
 
-  return Math.min(...speeds) * THRESHOLD_SHARE_OF_REP_SPEED
+  return slowestMps > 0 ? slowestMps * THRESHOLD_SHARE_OF_REP_SPEED : SPRINT_FLOOR_MPS
 }
