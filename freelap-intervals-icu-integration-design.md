@@ -108,7 +108,7 @@ Rep {
 3. Token exchange at the intervals.icu OAuth token endpoint (`grant_type=authorization_code`, then `refresh_token`). Store `access_token`, `refresh_token`, `expires_at`, `athlete_id`, granted `scope`.
 4. **Scopes:** `ACTIVITY:READ ACTIVITY:WRITE` minimum. Add `CALENDAR:READ` only if matching against planned workouts is added later. Request the minimum.
 5. Refresh proactively (e.g. 5 min before expiry); on 401, refresh once then surface "reconnect" to the user.
-6. Dev/test path: personal API key via `Authorization: ApiKey API_KEY:<key>` against the same endpoints.
+6. Dev/test path: personal API key via HTTP Basic, username `API_KEY`, password the key, against the same endpoints (confirmed against the live API; see `docs/intervals-icu-api.md`).
 
 ### 4.2 MyFreelap (user credentials)
 - Collected once in-app over TLS with explicit consent text ("we store your MyFreelap login to fetch your sessions; you can delete it any time").
@@ -232,7 +232,10 @@ Output a verification record `{status: pass|partial|fail, diffs[]}` stored on th
 
 ---
 
-## 12. Reference Endpoints (verify against current intervals.icu API docs before build)
+## 12. Reference Endpoints
+
+Confirmed against the live API and its OpenAPI spec on 2026-12-19. The details, and the assumptions that turned out wrong, are in `docs/intervals-icu-api.md`.
+
 
 - Authorize: `https://intervals.icu/oauth/authorize`
 - Athlete: `GET /api/v1/athlete/{id}`
@@ -240,4 +243,9 @@ Output a verification record `{status: pass|partial|fail, diffs[]}` stored on th
 - Activity: `GET|PUT /api/v1/activity/{id}`
 - Intervals: `GET|PUT /api/v1/activity/{id}/intervals`
 - Upload: `POST /api/v1/athlete/{id}/activities` (multipart FIT/TCX/GPX)
+- Streams: `GET /api/v1/activity/{id}/streams` (an array of `{ type, data }`)
+- Custom fields: `GET|POST /api/v1/athlete/{id}/custom-item`
+- Token: `POST https://intervals.icu/api/oauth/token` (form data; no refresh tokens)
+- Revoke: `DELETE /api/v1/disconnect-app`
+- Spec: `https://intervals.icu/api/v1/docs` (OpenAPI 3.0.1)
 - Docs: `https://intervals.icu/api-docs.html`; forum threads "API access to Intervals.icu", "OAuth support", "API Integration Cookbook".
