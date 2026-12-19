@@ -185,7 +185,7 @@ function buildWebDependencies(
     adapterHealth: shared.adapterHealth,
     audit: shared.audit,
     icuClientFor: (userId, athleteId) => new HttpIntervalsIcuClient({
-      credentials: new OAuthCredentialSource({ userId, connections: shared.connections, oauth: shared.oauth }),
+      credentials: new OAuthCredentialSource({ userId, connections: shared.connections }),
       ...(config.icuBaseUrl === undefined ? {} : { baseUrl: config.icuBaseUrl }),
       customFieldCodes: FREELAP_CUSTOM_FIELDS.map((field) => field.code),
       limiter: shared.icuLimiter,

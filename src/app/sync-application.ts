@@ -140,7 +140,7 @@ export class SyncApplication {
    * which tells a rep apart from a stride when the reps are placed on a watch recording.
    */
   async importMyFreelapWorkouts(json: string): Promise<SprintSession[]> {
-    const sessions = readMyFreelapWorkouts(JSON.parse(json) as unknown, {
+    const sessions = readMyFreelapWorkouts(parsedWorkouts(json), {
       timezone: await this.timezone(),
       sport: this.options.csv?.sport ?? 'run',
     })
@@ -498,4 +498,13 @@ function thinnedForDrawing(streams: IcuStreams): { time: number[]; speed: number
   }
 
   return { time, speed }
+}
+
+function parsedWorkouts(json: string): unknown {
+  try {
+    return JSON.parse(json) as unknown
+  } catch (cause) {
+    const reason = 'This file is not the workouts data MyFreelap\'s app downloads: it is not complete JSON.'
+    throw new Error(reason, { cause })
+  }
 }

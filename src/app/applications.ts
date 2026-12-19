@@ -41,8 +41,6 @@ export class Applications {
     const credentials = new OAuthCredentialSource({
       userId,
       connections: this.options.connections,
-      oauth: this.options.oauth,
-      ...(this.options.now ? { now: this.options.now } : {}),
     })
 
     const icu = new AuditedIntervalsIcuClient(

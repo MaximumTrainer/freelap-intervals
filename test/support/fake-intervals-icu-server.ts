@@ -16,6 +16,9 @@ export class FakeIntervalsIcuServer {
   private readonly server: Server
   private readonly customFieldNames = new Map<string, { code: string; name: string; type: string }>()
   private tokensIssued = 0
+  private accessWithdrawn = false
+  /** How many times an app asked to be disconnected through `DELETE /api/v1/disconnect-app`. */
+  appsDisconnected = 0
 
   private constructor(readonly icu: FakeIntervalsIcu) {
     this.server = createServer((request, response) => {
@@ -43,16 +46,24 @@ export class FakeIntervalsIcuServer {
     })
   }
 
-  /** Stands in for the intervals.icu OAuth token endpoint, for tests that connect an account. */
+  /** The athlete removes the app from their intervals.icu settings: every token stops working. */
+  withdrawAccess(): void {
+    this.accessWithdrawn = true
+  }
+
+  /**
+   * Stands in for the intervals.icu OAuth token endpoint, in the shape its developer documents:
+   * an access token that never expires, no refresh token, the athlete as an object, and the
+   * scopes comma-separated.
+   */
   private issueTokens(): unknown {
     this.tokensIssued += 1
 
     return {
+      token_type: 'Bearer',
       access_token: `access-${this.tokensIssued}`,
-      refresh_token: 'refresh-1',
-      expires_in: 3600,
-      athlete_id: this.icu.athleteId,
-      scope: 'ACTIVITY:READ ACTIVITY:WRITE',
+      scope: 'ACTIVITY:READ,ACTIVITY:WRITE',
+      athlete: { id: this.icu.athleteId, name: 'Test Athlete' },
     }
   }
 
@@ -61,6 +72,14 @@ export class FakeIntervalsIcuServer {
       const url = new URL(request.url ?? '/', this.baseUrl)
       if (url.pathname === '/api/oauth/token') return send(response, 200, this.issueTokens())
       if (!request.headers.authorization) return send(response, 401, { error: 'no credentials' })
+      if (this.accessWithdrawn && request.headers.authorization.startsWith('Bearer ')) {
+        return send(response, 401, { error: 'access withdrawn' })
+      }
+      if (request.method === 'DELETE' && url.pathname === '/api/v1/disconnect-app') {
+        this.appsDisconnected += 1
+        this.accessWithdrawn = true
+        return send(response, 200, {})
+      }
 
       const body = await readBody(request)
       const result = await this.route(request.method ?? 'GET', url, body, request.headers['content-type'] ?? '')

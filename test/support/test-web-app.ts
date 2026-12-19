@@ -76,6 +76,7 @@ export async function startTestWebApp(options: TestWebAppOptions): Promise<Runni
     redirectUri: 'http://localhost/oauth/callback',
     authorizeUrl: `${options.icu.baseUrl}/oauth/authorize`,
     tokenUrl: `${options.icu.baseUrl}/api/oauth/token`,
+    revokeUrl: `${options.icu.baseUrl}/api/v1/disconnect-app`,
   })
 
   const applications = new Applications({
@@ -99,7 +100,7 @@ export async function startTestWebApp(options: TestWebAppOptions): Promise<Runni
     adapterHealth,
     audit,
     icuClientFor: (userId, _athleteId) => new HttpIntervalsIcuClient({
-      credentials: new OAuthCredentialSource({ userId, connections, oauth }),
+      credentials: new OAuthCredentialSource({ userId, connections }),
       baseUrl: options.icu.baseUrl,
       retry: { attempts: 2, baseDelayMs: 0, sleep: async () => {} },
       customFieldCodes: FREELAP_CUSTOM_FIELDS.map((field) => field.code),

@@ -12,8 +12,6 @@ import { aTestDatabase } from '../../support/test-database'
 
 const someTokens = {
   accessToken: new Secret('access-abc'),
-  refreshToken: new Secret('refresh-xyz'),
-  expiresAt: '2026-08-29T13:00:00.000Z',
   athleteId: 'i12345',
   scopes: ['ACTIVITY:READ', 'ACTIVITY:WRITE'],
 }
@@ -94,9 +92,7 @@ describe('reseal CLI', () => {
 
     const allOutput = output.join('\n')
     expect(allOutput).not.toContain('access-abc')
-    expect(allOutput).not.toContain('refresh-xyz')
     expect(allOutput).not.toContain(someTokens.accessToken.reveal())
-    expect(allOutput).not.toContain(someTokens.refreshToken.reveal())
   })
 
   it('skips connections already under the target key', async () => {

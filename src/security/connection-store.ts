@@ -7,10 +7,9 @@ import { Secret } from './secret'
 export type Provider = 'intervals_icu' | 'myfreelap'
 export type ConnectionStatus = 'active' | 'needs_reconnect' | 'degraded'
 
+/** What intervals.icu grants: an access token with no expiry and no refresh token. */
 export interface IntervalsIcuTokens {
   readonly accessToken: Secret
-  readonly refreshToken: Secret
-  readonly expiresAt: string
   readonly athleteId: string
   readonly scopes: readonly string[]
 }
@@ -21,8 +20,7 @@ export interface IntervalsIcuConnection {
   readonly status: ConnectionStatus
   readonly athleteId: string
   readonly scopes: readonly string[]
-  readonly expiresAt: string | null
-  readonly tokens: { readonly accessToken: Secret; readonly refreshToken: Secret }
+  readonly tokens: { readonly accessToken: Secret }
 }
 
 export interface FreelapCredentials {
@@ -71,7 +69,7 @@ export class ConnectionStore {
 
   async saveIntervalsIcu(userId: string, tokens: IntervalsIcuTokens): Promise<void> {
     const envelope = await this.cipher.seal(
-      JSON.stringify({ accessToken: tokens.accessToken.reveal(), refreshToken: tokens.refreshToken.reveal() }),
+      JSON.stringify({ accessToken: tokens.accessToken.reveal() }),
     )
 
     await this.upsert({
@@ -80,7 +78,6 @@ export class ConnectionStore {
       envelope,
       externalAccountId: tokens.athleteId,
       scopes: [...tokens.scopes],
-      expiresAt: tokens.expiresAt,
     })
   }
 
@@ -88,10 +85,7 @@ export class ConnectionStore {
     const row = await this.findRow(userId, 'intervals_icu')
     if (!row) return null
 
-    const sealed = JSON.parse((await this.cipher.open(row.secret_envelope)).reveal()) as {
-      accessToken: string
-      refreshToken: string
-    }
+    const sealed = JSON.parse((await this.cipher.open(row.secret_envelope)).reveal()) as { accessToken: string }
 
     return {
       userId: row.user_id,
@@ -99,8 +93,7 @@ export class ConnectionStore {
       status: row.status,
       athleteId: row.external_account_id ?? '',
       scopes: row.scopes,
-      expiresAt: row.expires_at === null ? null : new Date(row.expires_at).toISOString(),
-      tokens: { accessToken: new Secret(sealed.accessToken), refreshToken: new Secret(sealed.refreshToken) },
+      tokens: { accessToken: new Secret(sealed.accessToken) },
     }
   }
 

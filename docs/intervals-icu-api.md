@@ -31,15 +31,14 @@ Sources, checked on 2026-12-19:
 ## Wrong assumptions found
 
 - **The design doc's API-key header** (R1). Fixed in the design doc.
-- **OAuth tokens never refresh** (R4). `OAuthClient` requires a `refresh_token` and refuses to
-  connect without one, reads `athlete_id` where intervals.icu sends `athlete.id`, and joins scopes
-  with spaces where intervals.icu uses commas. Every real connection would fail. This is filed as
-  #43 because it changes how tokens are stored, and it can only be tested once the OAuth
-  app exists (#34).
-- **Webhook shape** (R5). The route expects one flat event with `activity_id` and the types
-  `ACTIVITY_CREATED` / `ACTIVITY_UPDATED` / `ACTIVITY_DELETED`. The real payload is an envelope with
-  an `events` array, the types are different, and the secret arrives in the body. This is filed as
-  #44, for the same reason.
+- **OAuth tokens never refresh** (R4). `OAuthClient` required a `refresh_token`, read `athlete_id`
+  where intervals.icu sends `athlete.id`, and joined scopes with spaces. Fixed under #43: tokens are
+  stored without a refresh token or expiry, a rejected token asks the athlete to reconnect, and
+  disconnecting calls `DELETE /api/v1/disconnect-app`. Tested against the fake; the live check waits
+  on the registered OAuth app (#34).
+- **Webhook shape** (R5). The route expected one flat event with `activity_id` and made-up types.
+  Fixed under #44: it reads the `events` envelope, acts on `ACTIVITY_ANALYZED` and
+  `ACTIVITY_UPLOADED`, and checks the body's `secret` in constant time. The live check waits on #34.
 - **Interval ownership by tag** (#13). There is no field to carry a tag, so ownership stays by name.
   README decision 9 now records this.
 
@@ -47,5 +46,5 @@ Sources, checked on 2026-12-19:
 
 - **#13 (C6).** No interval tag field. The issue's R6 fallback applies.
 - **S2 (webhook auth).** Compare the body's `secret` to the one configured for the app. Nothing
-  else is offered.
+  else is offered. Done: the route checks both the body secret and the URL path secret.
 - **S6 (rate limits).** Nothing published. Keep the current defaults.

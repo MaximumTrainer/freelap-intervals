@@ -51,6 +51,11 @@ export function sessionRoutes(router: Router<RequestContext>): void {
     const upload = context.body.file('csv')?.text ?? context.body.field('csv')
     if (!upload) return html(messagePage('Nothing imported', 'Choose a CSV export to import.'), 400)
 
+    if (isMyFreelapWorkouts(upload)) {
+      await (await context.deps.applications.forUser(userId)).importMyFreelapWorkouts(upload)
+      return redirect('/')
+    }
+
     const remembered = await context.deps.columnMappings.recall(userId, inspectCsv(upload).fingerprint)
     const application = await context.deps.applications.forUser(userId)
     const imported = await application.importCsvExport(upload, remembered)
@@ -209,4 +214,9 @@ function chromeFrom(context: RequestContext): PageChrome {
 
 function notFound() {
   return html(messagePage('Not found', 'There is no such session in your account.'), 404)
+}
+
+/** The workouts file saved from app.freelap.com is JSON; a CSV export never opens with a brace. */
+function isMyFreelapWorkouts(upload: string): boolean {
+  return upload.trimStart().startsWith('{')
 }

@@ -10,6 +10,11 @@ everything landed correctly.
 Your existing activity data is never overwritten. The app writes into a fenced area it owns and
 leaves your warmups, cool-downs, and notes untouched.
 
+**Which way to use it today.** The [CLI](#using-the-cli) works against a real intervals.icu account
+with your personal API key, and reads MyFreelap's own workout data. Use it. The web app below runs
+end to end against test doubles, but it cannot yet connect a real intervals.icu account (its OAuth
+app is not registered, #34, and the token flow needs #43). Nor can it fetch from MyFreelap (#46).
+
 ## Signing in
 
 Open the app in your browser and enter your email address. There is no password — the app identifies
@@ -32,8 +37,8 @@ the dashboard. You can disconnect at any time.
 
 ### Option A: CSV upload
 
-1. Export your session from MyFreelap as a CSV file (see [Getting the export](#getting-the-export)
-   below).
+1. Export your session from MyFreelap as a CSV file (see [Getting your
+   workouts](#getting-your-workouts) below).
 2. On the dashboard, click **Choose file** under the import card and select the CSV.
 3. The app reads the file, detects the format (English or French headers, comma or semicolon
    separator), and creates a session for each exercise found.
@@ -42,12 +47,14 @@ If the app encounters columns it does not recognise, it shows a **column mapping
 assign each unknown header to a known field or mark it as "ignore." The mapping is remembered for
 future exports with the same layout.
 
-### Option B: MyFreelap web connection (optional)
+### Option B: The MyFreelap workouts file
 
-If your operator has enabled the MyFreelap web adapter (`FREELAP_WEB_ADAPTER=on`), you can store
-your MyFreelap credentials on the dashboard. The app will then fetch sessions directly from MyFreelap
-when you ask — there is no background polling. This is unofficial and may stop working if MyFreelap
-changes their site; the app detects this and steers you back to CSV.
+Save your workouts from app.freelap.com as described in [Getting your
+workouts](#getting-your-workouts), and choose that `.json` file on the same import card. Each rep
+keeps the moment MyFreelap logged it, so it lands on its own sprint.
+
+The older direct MyFreelap connection (`FREELAP_WEB_ADAPTER=on`) was written before MyFreelap's
+real API was known and does not match it. Leave it off; #46 tracks it.
 
 ## Reviewing a sync
 
@@ -116,19 +123,30 @@ your behalf: connections, syncs, disconnections, and their outcomes. This is you
 For a single athlete you can skip the web app entirely. The CLI talks to intervals.icu with your
 personal API key, keeps its state in a folder, and needs no database or OAuth app.
 
-### Getting the export
+### Getting your workouts
 
-The MyFreelap app (app.freelap.com, or the phone app) exports one workout per file.
+The CLI reads two kinds of file. Use the first: it places reps more precisely.
 
-1. Under **Settings → General**, check the CSV separator. The CLI reads `;` and `,`; the app's
-   default is `;` and its export begins with the line `Please use ; for delimiter`.
-2. Open **History** and pick the workout.
-3. Tap **Share**, then **Export as CSV**, and save the file.
-4. Repeat for every workout you ran during the same watch recording. Each one is its own file.
+**MyFreelap's own workout data (recommended).** When you sign in at app.freelap.com, the app
+downloads your workouts from MyFreelap's API, with the moment each rep was logged. Save that
+download:
 
-The export stamps each workout with a date and a time to the minute, and that time is when the
-**last** rep was run. It gives no time for the other reps. The CLI uses this to find your reps in
-your watch's speed data; see [How reps are placed](#how-reps-are-placed).
+1. In Chrome or Edge, open app.freelap.com and press **F12** to open the developer tools. Choose the
+   **Network** tab and type `workouts` in its filter box.
+2. Sign in, or reload the page if you are already signed in. A request named
+   `workouts?modifiedSince=…` appears once the app has loaded your history.
+3. Right-click it, choose **Copy → Copy response**, paste into a text editor and save it as
+   `myfreelap-workouts.json`.
+
+The file holds every workout in your account. Import it whole; the CLI skips workouts with nothing
+timed. If the request lists only recent workouts, sign in from a private window, so that the app
+downloads your full history. [docs/myfreelap-api.md](docs/myfreelap-api.md) describes what is in
+it.
+
+**A CSV export (one workout per file).** In the MyFreelap app open **History**, pick the workout,
+tap **Share**, then **Export as CSV**. The CLI reads `;` and `,` separators (**Settings → General**).
+The export stamps a workout only with the minute its last rep was run, so reps from a CSV are placed
+less precisely; see [How reps are placed](#how-reps-are-placed).
 
 ### Credentials
 
@@ -160,48 +178,63 @@ uses the timezone your intervals.icu account is set to. Never commit the API key
 Every command below is the same in both shells. Run them from the repository folder after
 `npm install`.
 
-### One workout, one activity
-
-Import the export:
+### Importing
 
 ```bash
-npm run sync -- import Workout-19-12-2026.csv
+npm run sync -- import myfreelap-workouts.json
 ```
 
 ```text
-Imported 1 session from Workout-19-12-2026.csv
-  csv-396265373cb1  2026-12-19 10:14  Workout - 19/12/2026 · 30m  5 reps  best 4.95s
+Imported 12 sessions from myfreelap-workouts.json
+  myfreelap-4fbf4352-dfc1-40a1-b0c7-c91cc5c4a9a4  2026-11-15 08:48  Workout - 15/11/2026 n2  2 reps  best 14.98s
+  myfreelap-3c84f99c-ea24-4019-9edd-2bbc8aa8ae34  2026-12-19 10:14  Workout - 19/12/2026 · 30m  5 reps  best 4.95s
+  myfreelap-4f8f6076-a176-44c3-b04e-cf89c8860686  2026-12-19 10:28  Workout - 19/12/2026 n2 · 60m  2 reps  best 9.48s
+  myfreelap-b104b0e7-1e9f-4ee7-a2c0-0d8fb58cb105  2026-12-19 10:55  Workout - 19/12/2026 n3 · 60m  5 reps  best 8.00s
+  …
 ```
 
-The `csv-…` id is how every other command names the session. `list` shows every session imported so
-far.
+The `myfreelap-…` id (or `csv-…` for a CSV export) is how every other command names a session.
+`list` shows every session imported so far. Importing the same file again is harmless.
+
+### One workout, one activity
 
 See where it could go:
 
 ```bash
-npm run sync -- plan csv-396265373cb1
+npm run sync -- plan myfreelap-4fbf4352-dfc1-40a1-b0c7-c91cc5c4a9a4
 ```
 
-`plan` lists the intervals.icu activities that overlap the session, scores each one, and
-recommends one. It writes nothing.
+```text
+myfreelap-4fbf4352-dfc1-40a1-b0c7-c91cc5c4a9a4  2026-11-15 08:48  Workout - 15/11/2026 n2  2 reps  best 14.98s
+  i210231584  2026-11-15T07:55:11  4x120m  score 6 (same day, same sport, not linked to another Freelap session)
+  …
+  Recommended: attach to i210231584
+```
+
+`plan` lists the intervals.icu activities near the session, scores each one, and recommends one. It
+writes nothing.
 
 Write it:
 
 ```bash
-npm run sync -- push csv-396265373cb1                    # the recommended activity
-npm run sync -- push csv-396265373cb1 --attach i224804841 # a particular activity
-npm run sync -- push csv-396265373cb1 --new               # a new activity, built from the Freelap times
+npm run sync -- push myfreelap-4fbf4352-dfc1-40a1-b0c7-c91cc5c4a9a4 --attach i210231584 --replace-overlapping
+```
+
+```text
+Wrote 2 reps to activity i210231584 (attach)
+Verification: pass
 ```
 
 Options:
 
 - `--attach <activity-id>` puts the reps on that activity. The id is in the activity's URL in
-  intervals.icu, such as `intervals.icu/activities/i224804841`.
+  intervals.icu, such as `intervals.icu/activities/i224804841`. Without it, `push` uses the
+  recommended activity.
 - `--new` creates a new activity from a synthetic FIT file. Use it when you didn't wear a watch.
-- `--offset <seconds>` shifts every rep by that much, for a small correction when the reps land a
-  second or two early or late. Negative moves them earlier.
-- `--replace-overlapping` removes intervals.icu's own detected intervals wherever a rep lands. See
+- `--replace-overlapping` removes intervals.icu's own detected intervals wherever a rep lands. You
+  will almost always need it on a watch recording; see
   [Re-syncing and its limits](#re-syncing-and-its-limits).
+- `--offset <seconds>` shifts every rep by that much. Negative moves them earlier.
 - `--force` writes even when nothing has changed since the last sync.
 
 `push` reads the activity back when it has written it, and ends with `Verification: pass`, or with
@@ -210,25 +243,10 @@ the list of differences it found. `verify <session-id>` repeats that check at an
 ### Several workouts, one activity
 
 If you ran several Freelap workouts during one watch recording (block starts, then flying sprints,
-then a main set), they all go onto that one activity.
+then a main set), push them together onto that one activity:
 
 ```bash
-npm run sync -- import block-30m.csv flying-60m.csv main-60m.csv
-```
-
-```text
-Imported 1 session from block-30m.csv
-  csv-396265373cb1  2026-12-19 10:14  Workout - 19/12/2026 · 30m  5 reps  best 4.95s
-Imported 1 session from flying-60m.csv
-  csv-063d780dde19  2026-12-19 10:28  Workout - 19/12/2026 n2 · 60m  2 reps  best 9.48s
-Imported 1 session from main-60m.csv
-  csv-07befdb4b9fa  2026-12-19 10:55  Workout - 19/12/2026 n3 · 60m  5 reps  best 8.00s
-```
-
-Find the activity id in intervals.icu (its URL), then push every session at once with `--attach`:
-
-```bash
-npm run sync -- push csv-396265373cb1 csv-063d780dde19 csv-07befdb4b9fa --attach i224804841 --replace-overlapping
+npm run sync -- push myfreelap-3c84f99c-ea24-4019-9edd-2bbc8aa8ae34 myfreelap-4f8f6076-a176-44c3-b04e-cf89c8860686 myfreelap-b104b0e7-1e9f-4ee7-a2c0-0d8fb58cb105 --attach i224804841 --replace-overlapping
 ```
 
 ```text
@@ -246,37 +264,42 @@ then see:
 - **Custom fields** `Freelap session` (every session id) and `Freelap reps` (the total). Best,
   average and distance are filled in only when every workout was over the same distance.
 
-`verify` with any one of the ids checks the whole group.
+`verify` with any one of the ids checks the whole group:
+
+```bash
+npm run sync -- verify myfreelap-b104b0e7-1e9f-4ee7-a2c0-0d8fb58cb105
+```
+
+```text
+Verification: pass
+```
 
 ### How reps are placed
 
-The export gives each workout one time: the minute its last rep was run. So the CLI looks at the
-watch's speed stream, finds every sprint in it, and picks the run of consecutive sprints, as many as
-the workout has reps, that ends nearest that time. Each rep then starts on its sprint and lasts its
-Freelap time.
+Freelap times each rep precisely but does not know where your watch recording is. So the CLI looks
+at the watch's speed stream, finds every sprint in it, and puts each rep on a sprint. Each rep then
+starts on its sprint and lasts its Freelap time.
 
-If the recording has fewer sprints near that time than the workout has reps, the sync stops before
-writing anything:
+- **From MyFreelap's workout data**, each rep carries the moment the app logged it, a few seconds
+  after its finish. The rep goes on the sprint that finishes nearest that moment, so strides and
+  run-throughs between reps are skipped. A rep with no sprint within a minute stops the sync:
 
-```text
-Found 3 sprints in the recording for 5 reps of Workout - 19/12/2026 n3
-```
+  ```text
+  MyFreelap logged a rep of "Workout - 22/11/2026" where the recording shows no sprint within a minute. Was the watch paused, or is this another recording?
+  ```
 
-That usually means the wrong activity, or a watch that stopped recording. Check the activity's speed
-chart. If the reps are there but land a little off, `--offset` nudges them.
+  That happens when the rep was run while the watch was paused, or when you picked the wrong
+  activity. Nothing is written.
 
-**Placing reps more precisely.** A stride or a run-through between reps is also a sprint to the
-watch, and then a CSV-placed rep can land on it. MyFreelap's own API logs every rep to within
-seconds of its finish, and the CLI reads a saved copy of that data:
+- **From a CSV export**, a workout has one time: the minute its last rep was run. The reps take the
+  run of consecutive sprints that ends nearest it. A stride between two reps can then take a rep's
+  place, so prefer the workout data. If the recording has too few sprints, the sync stops:
 
-```bash
-npm run sync -- import myfreelap-workouts.json
-```
+  ```text
+  Found 3 sprints in the recording for 5 reps of "Workout - 19/12/2026 n3". Check this is the recording the workout was run in.
+  ```
 
-Each rep then goes on the sprint that finishes nearest its logged time. A rep with no sprint within
-a minute stops the sync rather than guess. The sessions are named `myfreelap-<workout id>`, not
-`csv-…`, so they are different sessions from the CSV ones: take the CSV sync off first (below).
-[docs/myfreelap-api.md](docs/myfreelap-api.md) describes the data and how it was captured.
+If the reps are on the right sprints but a second or two off, `--offset` nudges them.
 
 ### Re-syncing and its limits
 
@@ -292,7 +315,8 @@ a minute stops the sync rather than guess. The sessions are named `myfreelap-<wo
 - **The web app** still syncs one session at a time.
 - **Taking a sync back off.** `npm run sync -- unsync <activity-id>` removes every `FL #` interval
   and the Freelap block, and frees the activity for other sessions. Your own intervals and notes
-  stay. The Freelap summary fields stay until the next sync overwrites them.
+  stay. The numeric Freelap fields stay until the next sync overwrites them. Use it before writing
+  workouts you first synced from a CSV again from MyFreelap's data: they have different ids.
 
   ```text
   Removed 12 Freelap intervals and the Freelap block from activity i224804841
@@ -308,8 +332,8 @@ or it was edited. Export it again from the app without opening it in a spreadshe
 workout. To put several workouts on one activity, push them together, including the one already
 there.
 
-**`Found N sprints in the recording for M reps of …`** — See [How reps are
-placed](#how-reps-are-placed).
+**`Found N sprints in the recording for M reps of …`** or **`MyFreelap logged a rep of … where the
+recording shows no sprint within a minute`** — See [How reps are placed](#how-reps-are-placed).
 
 **`N of the activity's own intervals overlap the Freelap reps`** — Add `--replace-overlapping`. See
 [Re-syncing and its limits](#re-syncing-and-its-limits).

@@ -515,24 +515,24 @@ a:focus-visible {
   <div class="section-label">How it works</div>
   <h2>Four steps, fully verified</h2>
   <p class="section-intro">
-    Import from CSV or the MyFreelap web backend. The app matches your session to a watch activity,
-    writes the data, then reads it back to confirm.
+    Import the workouts MyFreelap's own app downloads, or a CSV export. Each rep is placed on its own
+    sprint in your watch recording, written, then read back to confirm.
   </p>
   <div class="flow">
     <div class="flow-step">
       <div class="flow-step-num">01</div>
       <h3>Import</h3>
-      <p>Upload a CSV or fetch from MyFreelap. Sessions are normalised into a canonical model.</p>
+      <p>Read MyFreelap's workout data, with the moment each rep was logged, or a CSV export.</p>
     </div>
     <div class="flow-step">
       <div class="flow-step-num">02</div>
       <h3>Match</h3>
-      <p>Candidate activities are scored by date, duration, and speed-peak correlation.</p>
+      <p>Activities are scored by date and sport. Each rep goes on the watch sprint finishing nearest its logged time.</p>
     </div>
     <div class="flow-step">
       <div class="flow-step-num">03</div>
       <h3>Write</h3>
-      <p>Intervals, custom fields, and a rep table land on the activity. Or a synthetic FIT is uploaded.</p>
+      <p>Intervals, custom fields and a rep table land on the activity. Several workouts can share one recording.</p>
     </div>
     <div class="flow-step">
       <div class="flow-step-num">04</div>
@@ -640,8 +640,8 @@ a:focus-visible {
     </div>
     <div class="feature">
       <div class="feature-bar"></div>
-      <h4>Adapter canary</h4>
-      <p>A nightly health check against a test account detects MyFreelap changes before athletes hit them. Degradation triggers alerts and a CSV fallback.</p>
+      <h4>Many workouts, one run</h4>
+      <p>Block starts, flying sprints and a main set, each its own MyFreelap workout, go onto one watch recording as numbered sets. <code>unsync</code> takes them back off.</p>
     </div>
   </div>
 </div>
@@ -651,42 +651,42 @@ a:focus-visible {
     <div class="section-label">Get started</div>
     <h2>Up and running</h2>
     <p class="section-intro">
-      No Docker needed for development. Postgres runs in-process via PGlite.
+      Sync for real with the command-line tool and a personal intervals.icu API key. No database, no OAuth app.
     </p>
     <div class="steps">
       <div class="step">
         <div class="step-marker">1</div>
         <div>
           <h4>Clone and install</h4>
-          <p><code>git clone</code> the repo, then <code>npm install</code>. That's it &mdash; no external services.</p>
+          <p><code>git clone</code> the repo, then <code>npm install</code>.</p>
         </div>
       </div>
       <div class="step">
         <div class="step-marker">2</div>
         <div>
-          <h4>Run the gate</h4>
-          <p><code>npm run check</code> runs typecheck, lint, and all 588 tests against an in-process Postgres.</p>
+          <h4>Add your intervals.icu key</h4>
+          <p>From intervals.icu Settings &rarr; Developer Settings, set <code>INTERVALS_ICU_ATHLETE_ID</code> and <code>INTERVALS_ICU_API_KEY</code>.</p>
         </div>
       </div>
       <div class="step">
         <div class="step-marker">3</div>
         <div>
-          <h4>Configure</h4>
-          <p>Copy <code>.env.example</code> to <code>.env</code> and fill in your secrets and intervals.icu OAuth credentials.</p>
+          <h4>Save your MyFreelap workouts</h4>
+          <p>Sign in at app.freelap.com with the browser's developer tools open, and save the <code>workouts</code> response as <code>myfreelap-workouts.json</code>. A CSV export works too.</p>
         </div>
       </div>
       <div class="step">
         <div class="step-marker">4</div>
         <div>
-          <h4>Start the app</h4>
-          <p><code>npm run migrate</code>, then <code>npm run web</code> and <code>npm run worker</code> in separate terminals. Or use <code>docker compose up</code>.</p>
+          <h4>Import, plan, push</h4>
+          <p><code>npm run sync -- import myfreelap-workouts.json</code>, then <code>plan &lt;id&gt;</code> and <code>push &lt;id&gt; [&lt;id&gt; &hellip;] --attach &lt;activity&gt; --replace-overlapping</code>. Every push ends with <code>Verification: pass</code> or the differences found.</p>
         </div>
       </div>
       <div class="step">
         <div class="step-marker">5</div>
         <div>
-          <h4>Or use the CLI</h4>
-          <p>Set <code>INTERVALS_ICU_ATHLETE_ID</code> and <code>INTERVALS_ICU_API_KEY</code>, then <code>npm run sync -- import</code>, <code>plan</code>, <code>push</code>, <code>verify</code>.</p>
+          <h4>The web app</h4>
+          <p><code>npm run migrate</code>, <code>npm run web</code> and <code>npm run worker</code> run the multi-athlete app. It cannot connect a real intervals.icu account until its OAuth app is registered.</p>
         </div>
       </div>
     </div>
@@ -703,7 +703,7 @@ a:focus-visible {
   <div class="arch-grid">
     <div class="arch-item"><h4>Domain</h4><p>SprintSession, interval naming, timezones, durations. No I/O, no clock, no env.</p></div>
     <div class="arch-item"><h4>App</h4><p>SyncApplication: import, plan, sync, verify. The only orchestrator.</p></div>
-    <div class="arch-item"><h4>Ingest</h4><p>CSV normalisation and the flag-gated MyFreelap web adapter.</p></div>
+    <div class="arch-item"><h4>Ingest</h4><p>MyFreelap workout data, CSV normalisation, and the flag-gated web adapter.</p></div>
     <div class="arch-item"><h4>Match</h4><p>Ranks candidates by date, duration, and speed-peak correlation.</p></div>
     <div class="arch-item"><h4>Write</h4><p>Timeline placement, interval planning, FIT encoding. Rollback on failure.</p></div>
     <div class="arch-item"><h4>Verify</h4><p>Reads back every field and reports diffs against intent.</p></div>
@@ -721,7 +721,7 @@ a:focus-visible {
     <a href="https://github.com/MaximumTrainer/freelap-intervals/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy</a>
     <a href="https://github.com/MaximumTrainer/freelap-intervals/blob/main/README.md" target="_blank" rel="noopener">README</a>
   </div>
-  <span>588 tests &middot; 0 lint errors &middot; CI green on Node 20 &amp; 22</span>
+  <span>657 tests &middot; 0 lint errors &middot; CI green on Node 20 &amp; 22</span>
 </div>
 
 </body>

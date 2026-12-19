@@ -21,7 +21,7 @@ const anOAuthClient = (http: StubFetch): OAuthClient =>
   })
 
 describe('OAuthClient', () => {
-  it('sends the athlete to intervals.icu with the minimum scopes and a CSRF state', () => {
+  it('sends the athlete to intervals.icu with the minimum scopes, comma-separated, and a CSRF state', () => {
     const url = new URL(anOAuthClient(new StubFetch()).authorizeUrl('state-123'))
 
     expect(url.origin + url.pathname).toBe('https://intervals.icu/oauth/authorize')
@@ -29,49 +29,49 @@ describe('OAuthClient', () => {
       client_id: 'freelap-sync',
       redirect_uri: 'https://sync.example/oauth/callback',
       response_type: 'code',
-      scope: 'ACTIVITY:READ ACTIVITY:WRITE',
+      scope: 'ACTIVITY:READ,ACTIVITY:WRITE',
       state: 'state-123',
     })
   })
 
-  it('exchanges the returned code for tokens', async () => {
+  it('exchanges the returned code for an access token that never expires, and the athlete it belongs to', async () => {
     const http = new StubFetch().respondWith({
       status: 200,
-      body: { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600, athlete_id: 'i999', scope: 'ACTIVITY:READ ACTIVITY:WRITE' },
+      body: {
+        token_type: 'Bearer',
+        access_token: 'access-1',
+        scope: 'ACTIVITY:READ,ACTIVITY:WRITE',
+        athlete: { id: 'i999', name: 'Test Athlete' },
+      },
     })
 
-    const tokens = await anOAuthClient(http).exchangeCode('auth-code', new Date('2026-08-29T12:00:00Z'))
+    const tokens = await anOAuthClient(http).exchangeCode('auth-code')
 
     expect(http.lastRequest()).toMatchObject({ method: 'POST', url: 'https://intervals.icu/api/oauth/token' })
     expect(new URLSearchParams(String(http.lastRequest().body)).get('grant_type')).toBe('authorization_code')
     expect(tokens).toEqual({
       accessToken: new Secret('access-1'),
-      refreshToken: new Secret('refresh-1'),
-      expiresAt: '2026-08-29T13:00:00.000Z',
       athleteId: 'i999',
       scopes: ['ACTIVITY:READ', 'ACTIVITY:WRITE'],
     })
   })
 
-  it('refreshes an expiring token, keeping the old refresh token when none comes back', async () => {
-    const http = new StubFetch().respondWith({ status: 200, body: { access_token: 'access-2', expires_in: 3600 } })
-
-    const tokens = await anOAuthClient(http).refresh(
-      { refreshToken: new Secret('refresh-1'), athleteId: 'i999', scopes: ['ACTIVITY:READ'] },
-      new Date('2026-08-29T12:00:00Z'),
-    )
-
-    expect(new URLSearchParams(String(http.lastRequest().body)).get('grant_type')).toBe('refresh_token')
-    expect(tokens.accessToken).toEqual(new Secret('access-2'))
-    expect(tokens.refreshToken).toEqual(new Secret('refresh-1'))
-  })
-
-  it('asks the athlete to reconnect when the refresh token has been revoked', async () => {
+  it('asks the athlete to connect again when the code is refused', async () => {
     const http = new StubFetch().respondWith({ status: 400, body: { error: 'invalid_grant' } })
 
-    await expect(
-      anOAuthClient(http).refresh({ refreshToken: new Secret('gone'), athleteId: 'i999', scopes: [] }, new Date()),
-    ).rejects.toBeInstanceOf(ReconnectRequiredError)
+    await expect(anOAuthClient(http).exchangeCode('stale')).rejects.toBeInstanceOf(ReconnectRequiredError)
+  })
+
+  it('withdraws the app\'s access on the athlete\'s behalf', async () => {
+    const http = new StubFetch().respondWith({ status: 200, body: {} })
+
+    await anOAuthClient(http).revoke(new Secret('access-1'))
+
+    expect(http.lastRequest()).toMatchObject({
+      method: 'DELETE',
+      url: 'https://intervals.icu/api/v1/disconnect-app',
+      headers: { authorization: 'Bearer access-1' },
+    })
   })
 })
 
@@ -140,13 +140,7 @@ describe('OAuthCredentialSource', () => {
   let userId: string
   let connections: ConnectionStore
 
-  const storedTokens = (expiresAt: string) => ({
-    accessToken: new Secret('access-1'),
-    refreshToken: new Secret('refresh-1'),
-    expiresAt,
-    athleteId: 'i999',
-    scopes: ['ACTIVITY:READ'],
-  })
+  const storedTokens = () => ({ accessToken: new Secret('access-1'), athleteId: 'i999', scopes: ['ACTIVITY:READ'] })
 
   beforeEach(async () => {
     database = await aTestDatabase()
@@ -158,52 +152,22 @@ describe('OAuthCredentialSource', () => {
     await database.close()
   })
 
-  const aCredentialSource = (http: StubFetch, now: string): OAuthCredentialSource =>
-    new OAuthCredentialSource({
-      userId,
-      connections,
-      oauth: anOAuthClient(http),
-      now: () => new Date(now),
-    })
+  const aCredentialSource = (): OAuthCredentialSource => new OAuthCredentialSource({ userId, connections })
 
   it('offers the stored access token as a bearer credential', async () => {
-    await connections.saveIntervalsIcu(userId, storedTokens('2026-08-29T13:00:00.000Z'))
+    await connections.saveIntervalsIcu(userId, storedTokens())
 
-    const credentials = await aCredentialSource(new StubFetch(), '2026-08-29T12:00:00Z').current()
-
-    expect(credentials).toEqual({ kind: 'oauth', accessToken: 'access-1' })
+    expect(await aCredentialSource().current()).toEqual({ kind: 'oauth', accessToken: 'access-1' })
   })
 
-  it('refreshes before the token expires rather than after it fails', async () => {
-    await connections.saveIntervalsIcu(userId, storedTokens('2026-08-29T12:02:00.000Z'))
-    const http = new StubFetch().respondWith({ status: 200, body: { access_token: 'access-fresh', expires_in: 3600 } })
+  it('asks the athlete to reconnect when a call is rejected, since there is nothing to refresh', async () => {
+    await connections.saveIntervalsIcu(userId, storedTokens())
 
-    const credentials = await aCredentialSource(http, '2026-08-29T12:00:00Z').current()
-
-    expect(credentials).toEqual({ kind: 'oauth', accessToken: 'access-fresh' })
-    expect((await connections.findIntervalsIcu(userId))?.tokens.accessToken.reveal()).toBe('access-fresh')
-  })
-
-  it('refreshes on demand after a rejected call', async () => {
-    await connections.saveIntervalsIcu(userId, storedTokens('2026-08-29T14:00:00.000Z'))
-    const http = new StubFetch().respondWith({ status: 200, body: { access_token: 'access-fresh', expires_in: 3600 } })
-    const source = aCredentialSource(http, '2026-08-29T12:00:00Z')
-
-    expect(await source.refresh()).toBe(true)
-    expect(await source.current()).toEqual({ kind: 'oauth', accessToken: 'access-fresh' })
-  })
-
-  it('marks the connection for reconnection when the refresh is refused', async () => {
-    await connections.saveIntervalsIcu(userId, storedTokens('2026-08-29T14:00:00.000Z'))
-    const http = new StubFetch().respondWith({ status: 400, body: { error: 'invalid_grant' } })
-
-    await expect(aCredentialSource(http, '2026-08-29T12:00:00Z').refresh()).rejects.toBeInstanceOf(ReconnectRequiredError)
+    await expect(aCredentialSource().refresh()).rejects.toBeInstanceOf(ReconnectRequiredError)
     expect(await connections.findIntervalsIcu(userId)).toMatchObject({ status: 'needs_reconnect' })
   })
 
   it('asks an athlete who never connected to connect', async () => {
-    await expect(aCredentialSource(new StubFetch(), '2026-08-29T12:00:00Z').current()).rejects.toBeInstanceOf(
-      ReconnectRequiredError,
-    )
+    await expect(aCredentialSource().current()).rejects.toBeInstanceOf(ReconnectRequiredError)
   })
 })

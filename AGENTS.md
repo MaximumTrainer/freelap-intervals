@@ -382,7 +382,8 @@ explicit default, documented in `.env.example` and in the README's table.
 - [ ] No secret, credential or athlete-identifying value in a log line, an error message or a fixture.
 - [ ] New exported types and non-obvious functions carry a doc comment saying *why*.
 - [ ] `src/config.ts` is still the only place that reads the environment and wires adapters.
-- [ ] `README.md` and `.env.example` updated if behaviour or configuration changed.
+- [ ] The documentation moved with the code, in the same commit: `README.md`, `GUIDE.md`,
+  `docs/index.html`, `docs/*.md`, `PRIVACY.md` and `.env.example` say what the code does now.
 - [ ] The issue's acceptance criteria are ticked because they are true, not because you're finished.
 
 ---

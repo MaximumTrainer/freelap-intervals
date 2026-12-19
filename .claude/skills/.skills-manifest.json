@@ -1,0 +1,123 @@
+{
+  "source": "MaximumTrainer/agent-skills",
+  "skills": {
+    "api-quirk-fixtures": {
+      "directory": "api-quirk-fixtures",
+      "version": "1.0.0",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "b41179cd5e59e4b9"
+      },
+      "vendored": "2026-12-19"
+    },
+    "deliberate-decisions": {
+      "directory": "deliberate-decisions",
+      "version": "1.0.0",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "2ddf16058e815ae7"
+      },
+      "vendored": "2026-12-19"
+    },
+    "docs-drift-guard": {
+      "directory": "docs-drift-guard",
+      "version": "1.0.0",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "1f497e1edffe0c5c"
+      },
+      "vendored": "2026-12-19"
+    },
+    "gap-issue": {
+      "directory": "gap-issue",
+      "version": "1.0.1",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "b6fdac47f198a223"
+      },
+      "vendored": "2026-12-19"
+    },
+    "hexagonal-architecture": {
+      "directory": "hexagonal-architecture",
+      "version": "1.0.0",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "5064d120c361a6de"
+      },
+      "vendored": "2026-12-19"
+    },
+    "intervals-icu-api": {
+      "directory": "intervals-icu-api",
+      "version": "1.0.0",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "ef153fb7cdaf27e1"
+      },
+      "vendored": "2026-12-19"
+    },
+    "live-api-probe": {
+      "directory": "live-api-probe",
+      "version": "1.0.1",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "e3e9a3a5f4c776d7"
+      },
+      "vendored": "2026-12-19"
+    },
+    "outside-in-tdd": {
+      "directory": "outside-in-tdd",
+      "version": "2.0.1",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "516ecaea534d4e06"
+      },
+      "vendored": "2026-12-19"
+    },
+    "skill-exchange": {
+      "directory": "skill-exchange",
+      "version": "1.0.2",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "0d7675c87a53f0fc",
+        "scripts/skills.py": "92d80170659a2504"
+      },
+      "vendored": "2026-12-19"
+    },
+    "spec-by-example-issue": {
+      "directory": "spec-by-example-issue",
+      "version": "1.0.0",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "a1a4bb364a76b084"
+      },
+      "vendored": "2026-12-19"
+    },
+    "synthetic-test-data": {
+      "directory": "synthetic-test-data",
+      "version": "1.0.0",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "cc02a57f6ca1a30a"
+      },
+      "vendored": "2026-12-19"
+    },
+    "test-theatre-audit": {
+      "directory": "test-theatre-audit",
+      "version": "1.0.0",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "2c55c4dfa8db1cef"
+      },
+      "vendored": "2026-12-19"
+    },
+    "verify-and-ship": {
+      "directory": "verify-and-ship",
+      "version": "1.1.1",
+      "ref": "main",
+      "files": {
+        "SKILL.md": "24327aa3111691af"
+      },
+      "vendored": "2026-12-19"
+    }
+  }
+}
