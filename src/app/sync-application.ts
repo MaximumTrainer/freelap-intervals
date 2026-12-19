@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 import { renderFreelapBlockFor, withoutFreelapBlock } from '~/domain/description-block'
-import { freelapSessionIdsIn } from '~/domain/freelap-link'
+import { freelapSessionIdsIn, sessionsCarriedBy } from '~/domain/freelap-link'
 import { intervalNameFor, isFreelapInterval } from '~/domain/interval-naming'
 import type { SprintSession } from '~/domain/sprint-session'
 import type { SyncChoice } from '~/domain/sync-choice'
@@ -332,14 +332,14 @@ export class SyncApplication {
 
   /**
    * Takes what a sync wrote back off an activity — our intervals, our description block, our claim
-   * in its external id — so the workouts can be written again, for instance from MyFreelap's API
-   * rather than a CSV. The athlete's own intervals and prose are left as they were. Our summary
-   * fields stay until the next sync overwrites them: intervals.icu offers no confirmed way to
-   * clear one.
+   * in its external id where we made one — so the workouts can be written again, for instance from MyFreelap's API
+   * rather than a CSV. The athlete's own intervals and prose are left as they were. Our session
+   * field is emptied; the numeric summary fields stay until the next sync overwrites them, as
+   * intervals.icu offers no confirmed way to clear a number.
    */
   async unsync(activityId: string): Promise<UnsyncOutcome> {
     const activity = await this.icu.getActivity(activityId)
-    const sourceIds = freelapSessionIdsIn(activity.external_id)
+    const sourceIds = sessionsCarriedBy(activity)
     if (sourceIds.length === 0) throw new Error(`Activity ${activityId} carries no Freelap sync`)
 
     const intervals = await this.icu.getIntervals(activityId)
@@ -347,8 +347,11 @@ export class SyncApplication {
     await this.icu.putIntervals(activityId, theirs)
     await this.icu.updateActivity(activityId, {
       description: withoutFreelapBlock(activity.description),
-      external_id: '',
+      ...(freelapSessionIdsIn(activity.external_id).length > 0 ? { external_id: '' } : {}),
     })
+    if (activity.custom_fields?.FlSessionId !== undefined) {
+      await this.icu.setCustomFields(activityId, { FlSessionId: '' })
+    }
 
     return { activityId, sourceIds, intervalsRemoved: intervals.length - theirs.length }
   }
@@ -376,7 +379,7 @@ export class SyncApplication {
 
   /** The sessions an activity says it carries, when this one is among them; otherwise just this one. */
   private async groupOf(sourceId: string, activityId: string): Promise<string[]> {
-    const owners = freelapSessionIdsIn((await this.icu.getActivity(activityId)).external_id)
+    const owners = sessionsCarriedBy(await this.icu.getActivity(activityId))
 
     return owners.includes(sourceId) ? owners : [sourceId]
   }

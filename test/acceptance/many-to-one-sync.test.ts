@@ -187,6 +187,45 @@ describe('taking a sync back off an activity, so it can be written again from an
   })
 })
 
+describe('syncing onto a watch recording that already carries its own external id', () => {
+  /** Garmin Connect imports keep the watch's file id, so our claim lives only in the FlSessionId field. */
+  const aGarminMorning = () => ({ ...aTrackMorning(), external_id: 'garmin-25159876830' })
+
+  it('verifies the whole group when asked about any one of its workouts', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aGarminMorning(), itsRecording())
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    await app.syncMany([blocks.sourceId, flying.sourceId, sixties.sourceId], { mode: 'attach', activityId: morning.id })
+
+    expect(await app.verify(sixties.sourceId)).toEqual({ status: 'pass', diffs: [] })
+    expect(icu.activity(morning.id).external_id).toBe('garmin-25159876830')
+  })
+
+  it('takes the sync back off, leaving the watch\'s external id alone', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aGarminMorning(), itsRecording())
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    await app.syncMany([blocks.sourceId, flying.sourceId, sixties.sourceId], { mode: 'attach', activityId: morning.id })
+
+    const released = await app.unsync(morning.id)
+
+    expect(released.intervalsRemoved).toBe(12)
+    expect(icu.intervalsOf(morning.id)).toEqual([])
+    expect(icu.activity(morning.id).external_id).toBe('garmin-25159876830')
+  })
+
+  it('refuses to write another session over the group', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aGarminMorning(), itsRecording())
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    await app.syncMany([blocks.sourceId, flying.sourceId], { mode: 'attach', activityId: morning.id })
+
+    const overwrite = app.sync(sixties.sourceId, { mode: 'attach', activityId: morning.id }, { force: true })
+
+    await expect(overwrite).rejects.toThrow(new RegExp(`already carries Freelap session ${blocks.sourceId}`))
+  })
+})
+
 describe('syncing onto a recording whose intervals intervals.icu has already detected', () => {
   /** intervals.icu tiles a recording with its own work and recovery intervals; these cover every sprint. */
   const detectedIntervals = () => [
