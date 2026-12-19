@@ -144,7 +144,7 @@ export class FakeIntervalsIcuServer {
     }
 
     if (segments[2] === 'activities' && method === 'POST') {
-      const form = await new Response(body, { headers: { 'content-type': contentType } }).formData()
+      const form = await new Response(new Uint8Array(body), { headers: { 'content-type': contentType } }).formData()
       const file = form.get('file') as File
 
       return this.icu.uploadActivity(athleteId, {
