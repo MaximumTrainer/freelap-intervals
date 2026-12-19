@@ -192,6 +192,18 @@ trusting it; the e2e suites run over real sockets; and the Postgres tests apply 
 migrations** to a real Postgres compiled to WebAssembly, so the schema under test is the schema
 that ships. An opt-in run against a real server needs only `DATABASE_URL` and `npm run migrate`.
 
+**The synthetic FIT file is checked by Garmin's own FIT SDK**, not only by our decoder, which would
+share any misreading of the specification with our encoder.
+[test/unit/write/fit-official-sdk.test.ts](test/unit/write/fit-official-sdk.test.ts) encodes a
+single rep, twenty reps, reps with no distance or speeds, a cycling session, a session crossing
+midnight and a sub-second rep, then reads each with
+[`@garmin/fitsdk`](https://www.npmjs.com/package/@garmin/fitsdk) (21.223.0, a dev dependency). Each
+must pass the SDK's header and CRC integrity check with no decode errors, and the SDK's values for
+records, laps and the session must equal our decoder's. It runs in `npm run check`, so in CI; rerun
+it on its own with `npx vitest run test/unit/write/fit-official-sdk.test.ts`. The SDK is used under
+Garmin's FIT Protocol License, which the maintainer has accepted; it is installed from npm and not
+redistributed here.
+
 CI runs `npm run check` on every push and pull request (Node 20 and 22). It must pass before merge.
 
 ## Decisions that differ from the design doc

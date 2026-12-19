@@ -92,7 +92,7 @@ export const ACTIVITY: MessageSpec = {
   globalNum: 34,
   fields: {
     timestamp: { num: 253, base: 'uint32' },
-    totalTimerTime: { num: 15, base: 'uint32', scale: 1000 },
+    totalTimerTime: { num: 0, base: 'uint32', scale: 1000 },
     numSessions: { num: 1, base: 'uint16' },
     type: { num: 2, base: 'enum' },
     event: { num: 3, base: 'enum' },
