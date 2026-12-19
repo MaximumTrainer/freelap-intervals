@@ -53,8 +53,14 @@ A result:
 | `splits[].distance_m` | Laps without distances; the workout's `distances` gives them | Splits built from `distances`, dropped when the two disagree |
 | `avg_speed_kmh`, `max_speed_kmh` | Nothing | Left null rather than invented |
 
-`npm run sync -- import file.json` reads a saved copy of the payload today. That is how the
+`npm run sync -- import file.json` reads a saved copy of the payload. That is how the
 athlete's history was synced on 2026-12-19.
+
+`MyFreelapApiSource` (`src/ingest/myfreelap/myfreelap-api-source.ts`) reads the same payload live:
+one `GET /v1/workouts?modifiedSince=1970-01-01T00:00:00.000Z` with the athlete's bearer token,
+renewing a refused token once. It is the `FreelapSource` the GitHub Pages app uses (#48), and it
+passes the same source contract as the provisional web adapter
+(`test/contract/freelap-source-contract.test.ts`).
 
 ## Why `mills` matters
 

@@ -9,6 +9,7 @@ import { epochMsOfLocal } from '~/domain/zoned-time'
 import type { IcuStreams, IntervalsIcuClient } from '~/icu/intervals-icu-client'
 import type { MappingOverrides, UnmappedColumn } from '~/ingest/csv/column-mapping'
 import type { CsvImportOptions } from '~/ingest/csv/csv-adapter'
+import type { DateWindow, FreelapSource } from '~/ingest/freelap-source'
 import { readMyFreelapWorkouts } from '~/ingest/myfreelap/myfreelap-workouts'
 import { inspectCsv, readSessions } from '~/ingest/csv/csv-adapter'
 import type { LedgerEntry, SyncLedger } from '~/ledger/sync-ledger'
@@ -156,6 +157,17 @@ export class SyncApplication {
     for (const session of sessions) await this.sessions.save(session)
 
     return [...sessions]
+  }
+
+  /**
+   * Imports every session a Freelap source holds for the window, on the athlete's action: the
+   * hosted app reads MyFreelap's own API this way, where the CLI reads a saved copy of it.
+   */
+  async importFrom(source: FreelapSource, window: DateWindow): Promise<SprintSession[]> {
+    const summaries = await source.listSessions(window)
+    const sessions = await Promise.all(summaries.map((summary) => source.getSession(summary.id)))
+
+    return this.importSessions(sessions)
   }
 
   async importedSessions(): Promise<SprintSession[]> {
