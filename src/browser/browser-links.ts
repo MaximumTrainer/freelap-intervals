@@ -1,4 +1,5 @@
-import type { MyFreelapTokens, PendingSignIn } from '~/auth/myfreelap-authorization'
+import type { MyFreelapTokens } from '~/auth/myfreelap-authorization'
+import type { PendingSignIn } from '~/auth/pkce'
 
 import type { BrowserDatabase } from './browser-database'
 

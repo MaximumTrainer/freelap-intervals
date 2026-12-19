@@ -1,3 +1,6 @@
+import type { PendingSignIn } from './pkce'
+import { beginPkceSignIn } from './pkce'
+
 /** Where a MyFreelap sign-in starts and finishes, and who is asking. */
 export interface MyFreelapAuthorizationOptions {
   /** A public client: an identifier anyone may read, with no secret behind it. */
@@ -8,12 +11,6 @@ export interface MyFreelapAuthorizationOptions {
   readonly redirectUri: string
   readonly fetch?: typeof fetch
   readonly now?: () => Date
-}
-
-/** What a sign-in in flight must remember until MyFreelap sends the athlete back. */
-export interface PendingSignIn {
-  readonly state: string
-  readonly verifier: string
 }
 
 export interface MyFreelapTokens {
@@ -30,9 +27,6 @@ export class MyFreelapSignInError extends Error {
     this.name = 'MyFreelapSignInError'
   }
 }
-
-const VERIFIER_BYTES = 48
-const STATE_BYTES = 24
 
 /**
  * OAuth 2.0 authorization code with PKCE (RFC 7636), the way the MyFreelap app signs in
@@ -51,18 +45,10 @@ export class MyFreelapAuthorization {
 
   /** The address to send the athlete to, and what to keep until they come back. */
   async begin(): Promise<{ url: string; pending: PendingSignIn }> {
-    const pending = { state: randomToken(STATE_BYTES), verifier: randomToken(VERIFIER_BYTES) }
-    const url = new URL(this.options.authorizeUrl)
-    url.search = new URLSearchParams({
-      response_type: 'code',
+    return beginPkceSignIn(this.options.authorizeUrl, {
       client_id: this.options.clientId,
       redirect_uri: this.options.redirectUri,
-      state: pending.state,
-      code_challenge: await challengeFor(pending.verifier),
-      code_challenge_method: 'S256',
-    }).toString()
-
-    return { url: url.toString(), pending }
+    })
   }
 
   async complete(code: string, verifier: string): Promise<MyFreelapTokens> {
@@ -104,18 +90,4 @@ export class MyFreelapAuthorization {
         : null,
     }
   }
-}
-
-function randomToken(bytes: number): string {
-  return base64Url(globalThis.crypto.getRandomValues(new Uint8Array(bytes)))
-}
-
-async function challengeFor(verifier: string): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
-
-  return base64Url(new Uint8Array(digest))
-}
-
-function base64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
