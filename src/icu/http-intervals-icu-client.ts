@@ -76,7 +76,7 @@ export class HttpIntervalsIcuClient implements IntervalsIcuClient {
   constructor(options: HttpIntervalsIcuClientOptions) {
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '')
     this.credentials = asCredentialSource(options.credentials)
-    this.http = options.fetch ?? globalThis.fetch
+    this.http = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
     this.limiter = options.limiter ?? new NoopRateLimiter()
     this.limiterKeys = options.limiterKeys ?? []
     this.customFieldCodes = new Set(options.customFieldCodes ?? [])
