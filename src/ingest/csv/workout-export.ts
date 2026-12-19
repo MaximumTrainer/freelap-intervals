@@ -147,8 +147,16 @@ function isUntimed(cell: string | undefined): boolean {
 }
 
 function repTimeOf(cell: string | undefined): number {
+  const seconds = freelapTimeS(cell)
+  if (seconds === null) throw new Error(`Cannot read "${cell ?? ''}" as a rep time`)
+
+  return seconds
+}
+
+/** A time as the MyFreelap app writes it, "08.07", "01:38.08" or "08.07 (2)", in seconds; null if it is not one. */
+export function freelapTimeS(cell: string | undefined): number | null {
   const match = REP_TIME.exec(cell?.trim() ?? '')
-  if (!match) throw new Error(`Cannot read "${cell ?? ''}" as a rep time`)
+  if (!match) return null
 
   const minutes = Number(match[1] ?? 0)
   return roundTo(minutes * SECONDS_PER_MINUTE + Number(match[2]), TIME_PRECISION)
@@ -184,7 +192,7 @@ function intermediateSplits(cells: readonly string[], laps: readonly Lap[]): Spl
 
 /** A lap time reads like a rep time; a blank or misplaced one leaves the rep without splits. */
 function lapTimeOf(cell: string | undefined): number | null {
-  return REP_TIME.test(cell?.trim() ?? '') ? repTimeOf(cell) : null
+  return freelapTimeS(cell)
 }
 
 function columnOf(table: RepTable, name: string): number {

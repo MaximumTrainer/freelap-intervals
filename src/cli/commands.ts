@@ -14,7 +14,7 @@ export interface CliDependencies {
 const USAGE = [
   'Usage: freelap-sync <command>',
   '',
-  '  import <file.csv> [more.csv ...]      read MyFreelap exports and remember their sessions',
+  '  import <file.csv|file.json> [...]     read MyFreelap exports, or its API\'s workouts, and remember them',
   '  list                                  show the sessions imported so far',
   '  plan <session-id>                     show where the session could be written',
   '  push <session-id> [options]           write the session to intervals.icu and verify it',
@@ -61,13 +61,19 @@ async function importCsv(args: readonly string[], deps: CliDependencies): Promis
   required(args[0], 'a CSV file to import')
 
   for (const path of args) {
-    const sessions = await deps.app.importCsv(await deps.readFile(path))
+    const text = await deps.readFile(path)
+    const sessions = isJson(path) ? await deps.app.importMyFreelapWorkouts(text) : await deps.app.importCsv(text)
 
     deps.out(`Imported ${sessions.length} ${plural(sessions.length, 'session')} from ${path}`)
     for (const session of sessions) deps.out(`  ${describeSession(session)}`)
   }
 
   return OK
+}
+
+/** A `.json` file is the workouts payload MyFreelap's own API returns; anything else is a CSV export. */
+function isJson(path: string): boolean {
+  return path.toLowerCase().endsWith('.json')
 }
 
 async function listSessions(deps: CliDependencies): Promise<number> {

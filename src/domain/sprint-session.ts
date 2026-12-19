@@ -16,6 +16,11 @@ export interface Rep {
   readonly distanceM: number | null
   readonly avgSpeedMps: number | null
   readonly maxSpeedMps: number | null
+  /**
+   * When the MyFreelap app logged the result, read from its own API. It lands near the finish but
+   * only to within several seconds, so it picks which sprint a rep was, never where it starts.
+   */
+  readonly recordedAt?: string
 }
 
 export interface SessionSummary {

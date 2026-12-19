@@ -20,6 +20,8 @@ const MAX_DIP_S = 2
 /** A watch reads a sprint's speed low and late; half the Freelap average still clears any jog. */
 const THRESHOLD_SHARE_OF_REP_SPEED = 0.5
 const TIME_PRECISION = 3
+/** The app logs a result within seconds of the finish; a sprint further off than this is another rep. */
+const MAX_LOGGED_GAP_S = 60
 
 /**
  * The sprints a watch recorded: each run of samples at or above `thresholdMps`, with short dips
@@ -48,10 +50,10 @@ export function findEfforts(streams: Pick<IcuStreams, 'time' | 'velocity_smooth'
 
 /**
  * Where each rep of a session that carries no time of day was run, read off the watch's own
- * speed trace: the run of consecutive efforts, one per rep, that sits closest to the session's
- * anchor — its last rep when the workout was stamped, its first otherwise. Null when the
- * recording holds too few efforts to account for every rep, so the caller can say so rather than
- * guess.
+ * speed trace. A rep the app logged a time for goes on the sprint finishing nearest that time.
+ * Otherwise the reps take the run of consecutive efforts, one per rep, that sits closest to the
+ * session's anchor — its last rep when the workout was stamped, its first otherwise. Null when
+ * the recording cannot account for every rep, so the caller can say so rather than guess.
  */
 export function placeRepsOnEfforts(
   session: SprintSession,
@@ -62,7 +64,10 @@ export function placeRepsOnEfforts(
   const repCount = session.reps.length
   if (efforts.length < repCount) return null
 
-  const run = closestRun(efforts, repCount, anchorOf(session, activityStartEpochMs))
+  const run = isLogged(session)
+    ? nearestLogged(session, efforts, activityStartEpochMs)
+    : closestRun(efforts, repCount, anchorOf(session, activityStartEpochMs))
+  if (!run) return null
 
   return session.reps.map((rep, offset) => {
     const startS = run[offset]!.startS
@@ -101,6 +106,38 @@ function closestRun(efforts: readonly Effort[], length: number, anchor: Anchor):
   }
 
   return efforts.slice(best, best + length)
+}
+
+function isLogged(session: SprintSession): boolean {
+  return session.reps.every((rep) => rep.recordedAt !== undefined)
+}
+
+/** For each rep in turn, the later sprint whose finish is nearest the app's log of it. */
+function nearestLogged(
+  session: SprintSession,
+  efforts: readonly Effort[],
+  activityStartEpochMs: number,
+): Effort[] | null {
+  const chosen: Effort[] = []
+  let from = 0
+
+  for (const rep of session.reps) {
+    if (rep.recordedAt === undefined) return null
+
+    const loggedS = (Date.parse(rep.recordedAt) - activityStartEpochMs) / 1000
+    const gapOf = (effort: Effort): number => Math.abs(effort.startS + rep.totalS - loggedS)
+    const candidates = efforts.slice(from)
+    const nearest = candidates.reduce<Effort | null>(
+      (best, effort) => (best && gapOf(best) <= gapOf(effort) ? best : effort),
+      null,
+    )
+    if (!nearest || gapOf(nearest) > MAX_LOGGED_GAP_S) return null
+
+    chosen.push(nearest)
+    from = efforts.indexOf(nearest) + 1
+  }
+
+  return chosen
 }
 
 function thresholdFor(session: SprintSession): number {

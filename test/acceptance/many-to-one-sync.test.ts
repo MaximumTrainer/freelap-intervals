@@ -205,3 +205,33 @@ describe('syncing one stamped MyFreelap workout onto its watch recording', () =>
     expect(icu.intervalsOf(quietRun.id)).toEqual([])
   })
 })
+
+describe('syncing workouts read from MyFreelap\'s own API, which logged when each rep was run', () => {
+  it('puts each rep on its own sprint, skipping strides the watch saw between reps', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aTrackMorning(), itsRecording())
+    const imported = await app.importMyFreelapWorkouts(csvFixture('myfreelap-api-history.json'))
+    const thisMorning = imported.filter((session) => session.startedAt.startsWith('2026-12-19'))
+
+    const outcome = await app.syncMany(
+      thisMorning.map((session) => session.sourceId),
+      { mode: 'attach', activityId: morning.id },
+    )
+
+    expect(outcome.verification).toEqual({ status: 'pass', diffs: [] })
+    expect(icu.intervalsOf(morning.id).map((interval) => [interval.name, interval.start_index])).toEqual([
+      ['FL #1.1 · 30m · 5.03s', 952],
+      ['FL #1.2 · 30m · 4.97s', 1473],
+      ['FL #1.3 · 30m · 4.95s', 1722],
+      ['FL #1.4 · 30m · 5.13s', 1969],
+      ['FL #1.5 · 30m · 4.95s', 2216],
+      ['FL #2.1 · 60m · 9.48s', 2462],
+      ['FL #2.2 · 60m · 9.90s', 3022],
+      ['FL #3.1 · 60m · 8.01s', 3349],
+      ['FL #3.2 · 60m · 8.29s', 3554],
+      ['FL #3.3 · 60m · 8.00s', 3929],
+      ['FL #3.4 · 60m · 8.20s', 4306],
+      ['FL #3.5 · 60m · 8.07s', 4679],
+    ])
+  })
+})

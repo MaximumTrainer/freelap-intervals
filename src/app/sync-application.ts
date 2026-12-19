@@ -9,6 +9,7 @@ import { epochMsOfLocal } from '~/domain/zoned-time'
 import type { IcuStreams, IntervalsIcuClient } from '~/icu/intervals-icu-client'
 import type { MappingOverrides, UnmappedColumn } from '~/ingest/csv/column-mapping'
 import type { CsvImportOptions } from '~/ingest/csv/csv-adapter'
+import { readMyFreelapWorkouts } from '~/ingest/myfreelap/myfreelap-workouts'
 import { inspectCsv, readSessions } from '~/ingest/csv/csv-adapter'
 import type { LedgerEntry, SyncLedger } from '~/ledger/sync-ledger'
 import type { ActivityCandidate } from '~/match/matcher'
@@ -125,6 +126,19 @@ export class SyncApplication {
       fingerprint: inspection.fingerprint,
       unmapped: inspection.unmapped,
     }
+  }
+
+  /**
+   * Imports the workouts MyFreelap's own API returns. Each rep keeps the moment the app logged it,
+   * which tells a rep apart from a stride when the reps are placed on a watch recording.
+   */
+  async importMyFreelapWorkouts(json: string): Promise<SprintSession[]> {
+    const sessions = readMyFreelapWorkouts(JSON.parse(json) as unknown, {
+      timezone: await this.timezone(),
+      sport: this.options.csv?.sport ?? 'run',
+    })
+
+    return this.importSessions(sessions)
   }
 
   /**

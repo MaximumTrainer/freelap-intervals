@@ -139,6 +139,16 @@ const aTrackMorningIn = (cli: ReturnType<typeof aCli>) =>
   )
 
 describe('freelap-sync with several workouts and one recording', () => {
+  it('imports the workouts the MyFreelap API returns, keyed by the app\'s own workout ids', async () => {
+    const cli = aCli()
+
+    const code = await cli.run('import', 'myfreelap-api-history.json')
+
+    expect(code).toBe(0)
+    expect(cli.printed()).toContain('Imported 12 sessions from myfreelap-api-history.json')
+    expect(cli.printed()).toContain('myfreelap-b104b0e7-1e9f-4ee7-a2c0-0d8fb58cb105')
+  })
+
   it('imports several exports in one go', async () => {
     const cli = aCli()
 
