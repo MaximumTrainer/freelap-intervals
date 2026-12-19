@@ -8,20 +8,14 @@ export interface OAuthClientOptions {
   readonly scopes?: readonly string[]
   readonly authorizeUrl?: string
   readonly tokenUrl?: string
+  readonly revokeUrl?: string
   readonly fetch?: typeof fetch
 }
 
-export interface RefreshableTokens {
-  readonly refreshToken: Secret
-  readonly athleteId: string
-  readonly scopes: readonly string[]
-}
-
+/** intervals.icu's token response, as its developer documents it: no refresh token, no expiry. */
 interface TokenResponse {
   readonly access_token?: string
-  readonly refresh_token?: string
-  readonly expires_in?: number
-  readonly athlete_id?: string | number
+  readonly athlete?: { readonly id?: string | number }
   readonly scope?: string
   readonly error?: string
 }
@@ -36,11 +30,15 @@ export class ReconnectRequiredError extends Error {
 
 const DEFAULT_AUTHORIZE_URL = 'https://intervals.icu/oauth/authorize'
 const DEFAULT_TOKEN_URL = 'https://intervals.icu/api/oauth/token'
+const DEFAULT_REVOKE_URL = 'https://intervals.icu/api/v1/disconnect-app'
 /** The least this integration can work with: read activities, write intervals and fields. */
 const DEFAULT_SCOPES = ['ACTIVITY:READ', 'ACTIVITY:WRITE']
 const UNRECOVERABLE = new Set(['invalid_grant', 'invalid_client', 'unauthorized_client', 'access_denied'])
 
-/** The intervals.icu OAuth 2.0 authorization-code flow, and the refresh that keeps it alive. */
+/**
+ * The intervals.icu OAuth 2.0 authorization-code flow. Its access tokens do not expire and come
+ * with no refresh token, so a token that stops working means the athlete withdrew it.
+ */
 export class OAuthClient {
   private readonly http: typeof fetch
 
@@ -54,34 +52,30 @@ export class OAuthClient {
       client_id: this.options.clientId,
       redirect_uri: this.options.redirectUri,
       response_type: 'code',
-      scope: this.scopes().join(' '),
+      scope: this.scopes().join(','),
       state,
     }).toString()
 
     return url.toString()
   }
 
-  async exchangeCode(code: string, now = new Date()): Promise<IntervalsIcuTokens> {
+  async exchangeCode(code: string): Promise<IntervalsIcuTokens> {
     const response = await this.postToken({
       grant_type: 'authorization_code',
       code,
       redirect_uri: this.options.redirectUri,
     })
 
-    return this.toTokens(response, now, { scopes: this.scopes() })
+    return this.toTokens(response)
   }
 
-  async refresh(existing: RefreshableTokens, now = new Date()): Promise<IntervalsIcuTokens> {
-    const response = await this.postToken({
-      grant_type: 'refresh_token',
-      refresh_token: existing.refreshToken.reveal(),
+  /** Withdraws this app's access, as the athlete would from their intervals.icu settings. */
+  async revoke(accessToken: Secret): Promise<void> {
+    const response = await this.http(this.options.revokeUrl ?? DEFAULT_REVOKE_URL, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${accessToken.reveal()}` },
     })
-
-    return this.toTokens(response, now, {
-      fallbackRefreshToken: existing.refreshToken,
-      athleteId: existing.athleteId,
-      scopes: existing.scopes,
-    })
+    if (!response.ok) throw new Error(`intervals.icu refused to disconnect the app: ${response.status}`)
   }
 
   /** The scopes this client will request. Exposed so the connect screen can display them. */
@@ -116,23 +110,17 @@ export class OAuthClient {
     return body
   }
 
-  private toTokens(
-    response: TokenResponse,
-    now: Date,
-    context: { fallbackRefreshToken?: Secret; athleteId?: string; scopes: readonly string[] },
-  ): IntervalsIcuTokens {
+  private toTokens(response: TokenResponse): IntervalsIcuTokens {
     const accessToken = response.access_token
     if (!accessToken) throw new ReconnectRequiredError('the token endpoint returned no access token')
 
-    const refreshToken = response.refresh_token ? new Secret(response.refresh_token) : context.fallbackRefreshToken
-    if (!refreshToken) throw new ReconnectRequiredError('the token endpoint returned no refresh token')
+    const athleteId = response.athlete?.id
+    if (athleteId === undefined) throw new ReconnectRequiredError('the token endpoint named no athlete')
 
     return {
       accessToken: new Secret(accessToken),
-      refreshToken,
-      expiresAt: new Date(now.getTime() + (response.expires_in ?? 0) * 1000).toISOString(),
-      athleteId: String(response.athlete_id ?? context.athleteId ?? ''),
-      scopes: response.scope ? response.scope.split(/[\s,]+/).filter(Boolean) : [...context.scopes],
+      athleteId: String(athleteId),
+      scopes: response.scope ? response.scope.split(/[\s,]+/).filter(Boolean) : this.scopes(),
     }
   }
 }

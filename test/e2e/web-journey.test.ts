@@ -32,7 +32,7 @@ describe('the athlete journey through the web app', () => {
     const authorize = await web.get('/connect/intervals-icu', { redirect: 'manual' })
     const authorizeUrl = new URL(authorize.headers.get('location') ?? '')
     expect(authorizeUrl.pathname).toBe('/oauth/authorize')
-    expect(authorizeUrl.searchParams.get('scope')).toBe('ACTIVITY:READ ACTIVITY:WRITE')
+    expect(authorizeUrl.searchParams.get('scope')).toBe('ACTIVITY:READ,ACTIVITY:WRITE')
 
     const callback = await web.get(
       `/oauth/callback?code=auth-code&state=${authorizeUrl.searchParams.get('state')}`,
@@ -93,6 +93,32 @@ describe('the athlete journey through the web app', () => {
     await web.runWorker()
 
     expect(await web.text(`/sessions/${sourceId}`)).toContain('Verification: pass')
+  })
+
+  it('asks the athlete to reconnect when they withdraw access on intervals.icu, there being no token to refresh', async () => {
+    await web.signInAndConnect('athlete@example.com')
+    icu.icu.givenActivity({ start_date_local: '2026-08-29T10:10:00', name: 'Morning Run' }, oneHzStreams(1200))
+    await web.upload('/sessions/import', csvFixture('flying-30m-semicolon.csv'))
+    const sourceId = /csv-[0-9a-f]{12}/.exec(await web.text('/'))?.[0] ?? ''
+    icu.withdrawAccess()
+
+    await web.post(`/sessions/${sourceId}/sync`, { activityId: 'a1' })
+    await web.runWorker()
+
+    const connection = await web.database.query<{ status: string }>(
+      "select status from connections where provider = 'intervals_icu'",
+    )
+    expect(connection.rows).toEqual([{ status: 'needs_reconnect' }])
+    expect(icu.icu.intervalsOf('a1')).toEqual([])
+  })
+
+  it('withdraws the app\'s access on intervals.icu when the athlete disconnects', async () => {
+    await web.signInAndConnect('athlete@example.com')
+
+    await web.post('/disconnect/intervals-icu', {})
+
+    expect(icu.appsDisconnected).toBe(1)
+    expect(await web.text('/')).toContain('Connect intervals.icu')
   })
 
   it('re-verifies an activity when intervals.icu says it changed', async () => {

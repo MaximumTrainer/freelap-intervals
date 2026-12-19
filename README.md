@@ -90,7 +90,7 @@ What lands on the activity:
 | Verify | [src/verify/verifier.ts](src/verify/verifier.ts) | Reads back activity, intervals, fields and description; reports diffs |
 | Storage | [migrations/](migrations/), [src/db/](src/db/) | Real Postgres schema and migrations; repositories behind ports |
 | Secrets | [src/security/](src/security/) | Envelope encryption behind a KMS port; credentials never stored or logged in the clear |
-| Auth | [src/auth/](src/auth/) | intervals.icu OAuth: authorize, callback, proactive refresh, reconnect |
+| Auth | [src/auth/](src/auth/) | intervals.icu OAuth: authorize, callback, revoke, reconnect (its tokens never expire and have no refresh) |
 | Jobs | [src/jobs/](src/jobs/) | Postgres queue (`skip locked`), per-athlete round-robin worker, scheduler for recurring jobs, nightly MyFreelap canary against a dedicated test account |
 | Web | [src/web/](src/web/) | Server-rendered UI and JSON endpoints: connect, import, review with offset slider, sync, verify, audit, webhooks |
 | CLI | [src/cli/](src/cli/) | The API-key path, with no database |
@@ -184,7 +184,7 @@ npx vitest        # watch
 | --- | --- | --- |
 | Acceptance | [test/acceptance/](test/acceptance/) | Use cases against an in-memory intervals.icu: create-new, attach, offset nudge, idempotent re-sync, drift, ownership refusal, and the same flow on Postgres |
 | Unit | [test/unit/](test/unit/) | Dialect sniffing, column mapping, timezone maths, timeline, FIT codec, matcher, description block, envelope encryption, OAuth, queue, canary, CLI |
-| Contract | [test/contract/](test/contract/) | The HTTP client's wire shapes, auth, backoff and token refresh; and one storage contract run against **both** the in-memory and Postgres repositories |
+| Contract | [test/contract/](test/contract/) | The HTTP client's wire shapes, auth, backoff and reconnect on a rejected token; and one storage contract run against **both** the in-memory and Postgres repositories |
 | End-to-end | [test/e2e/](test/e2e/) | The CLI and the whole web app over real HTTP against a [server speaking intervals.icu's shapes](test/support/fake-intervals-icu-server.ts), with real Postgres and a real job queue |
 
 Three things keep the doubles honest: the fake **decodes every uploaded FIT file** rather than

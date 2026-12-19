@@ -10,8 +10,6 @@ import { aTestDatabase } from '../../support/test-database'
 
 const someTokens = {
   accessToken: new Secret('access-abc'),
-  refreshToken: new Secret('refresh-xyz'),
-  expiresAt: '2026-08-29T13:00:00.000Z',
   athleteId: 'i12345',
   scopes: ['ACTIVITY:READ', 'ACTIVITY:WRITE'],
 }
@@ -47,8 +45,7 @@ describe('ConnectionStore', () => {
       status: 'active',
       athleteId: 'i12345',
       scopes: ['ACTIVITY:READ', 'ACTIVITY:WRITE'],
-      expiresAt: '2026-08-29T13:00:00.000Z',
-      tokens: { accessToken: new Secret('access-abc'), refreshToken: new Secret('refresh-xyz') },
+      tokens: { accessToken: new Secret('access-abc') },
     })
   })
 
@@ -57,7 +54,6 @@ describe('ConnectionStore', () => {
 
     const stored = await rawSecretColumn()
     expect(stored).not.toContain('access-abc')
-    expect(stored).not.toContain('refresh-xyz')
     expect(stored).toMatch(/^v1\.key-1\./)
   })
 

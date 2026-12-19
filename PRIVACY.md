@@ -10,7 +10,7 @@ own intervals.icu account. It exists to move your data from one place you contro
 | Data | Why we have it | How long we keep it |
 |---|---|---|
 | Your email address | To sign you in and tie your data to you | Until you delete your account |
-| Your intervals.icu access and refresh tokens | To write sessions to your account, and only when you ask | Until you disconnect or delete your account |
+| Your intervals.icu access token | To write sessions to your account, and only when you ask | Until you disconnect or delete your account |
 | Your MyFreelap email and password (optional) | To fetch your sessions on your behalf. Only if you choose to store them; CSV upload works without them | Until you disconnect — deletion is immediate |
 | Sprint sessions you import (times, splits, distances, timestamps) | To match them to an activity, write them, and verify what was written | Until you delete the session or your account |
 | A record of which session was written to which activity | So a re-sync updates rather than duplicates, and so we can tell you when something has drifted | Until you delete your account |

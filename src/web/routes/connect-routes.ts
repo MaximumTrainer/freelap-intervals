@@ -88,6 +88,7 @@ export function connectRoutes(router: Router<RequestContext>): void {
     const userId = requireUser(context)
     const provider = context.params.provider === 'myfreelap' ? 'myfreelap' : 'intervals_icu'
 
+    const accessWithdrawn = provider === 'intervals_icu' ? await withdrawIcuAccess(context, userId) : null
     await context.deps.connections.disconnect(userId, provider)
     context.deps.connectionProbe.clearCache(userId)
     await context.deps.audit.record(userId, {
@@ -95,9 +96,24 @@ export function connectRoutes(router: Router<RequestContext>): void {
       target: null,
       outcome: 'ok',
       statusCode: null,
-      detail: { credentialsDeleted: true },
+      detail: { credentialsDeleted: true, ...(accessWithdrawn === null ? {} : { accessWithdrawn }) },
     })
 
     return redirect('/')
   })
+}
+
+/**
+ * Asks intervals.icu to drop this app's access before the token is deleted here. Disconnecting
+ * must not depend on intervals.icu answering, so a refusal is recorded in the audit log rather
+ * than stopping the athlete: they can still remove the app from their intervals.icu settings.
+ */
+async function withdrawIcuAccess(context: RequestContext, userId: string): Promise<boolean> {
+  const connection = await context.deps.connections.findIntervalsIcu(userId)
+  if (!connection) return false
+
+  return context.deps.oauth.revoke(connection.tokens.accessToken).then(
+    () => true,
+    () => false,
+  )
 }

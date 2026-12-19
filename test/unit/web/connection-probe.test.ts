@@ -60,8 +60,7 @@ function anIcuConnection(overrides: Partial<IntervalsIcuConnection> = {}): Inter
     status: 'active',
     athleteId: 'i1234',
     scopes: ['ACTIVITY:READ', 'ACTIVITY:WRITE'],
-    expiresAt: null,
-    tokens: { accessToken: { reveal: () => 'token' }, refreshToken: { reveal: () => 'refresh' } },
+    tokens: { accessToken: { reveal: () => 'token' } },
     ...overrides,
   } as IntervalsIcuConnection
 }
