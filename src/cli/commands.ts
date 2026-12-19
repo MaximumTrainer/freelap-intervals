@@ -24,6 +24,7 @@ const USAGE = [
   '        --attach <activity-id>          attach to that activity',
   '        --offset <seconds>              shift every rep to correct for clock drift',
   '        --force                         bypass the content-hash short-circuit',
+  '        --replace-overlapping           replace the activity\'s own intervals where a rep overlaps them',
   '  verify <session-id>                   re-check a synced session against intervals.icu',
 ].join('\n')
 
@@ -105,6 +106,7 @@ async function push(args: readonly string[], deps: CliDependencies): Promise<num
   const outcome = await deps.app.syncMany(sourceIds, choice, {
     ...(options.offsetS === null ? {} : { offsetS: options.offsetS }),
     ...(options.force ? { force: true } : {}),
+    ...(options.replaceOverlapping ? { replaceOverlappingIntervals: true } : {}),
   })
 
   if (outcome.skipped) {
@@ -163,6 +165,7 @@ interface PushOptions {
   readonly createNew: boolean
   readonly offsetS: number | null
   readonly force: boolean
+  readonly replaceOverlapping: boolean
 }
 
 function parseOptions(args: readonly string[]): PushOptions {
@@ -178,6 +181,7 @@ function parseOptions(args: readonly string[]): PushOptions {
     createNew: args.includes('--new'),
     offsetS: offset === null ? null : Number(offset),
     force: args.includes('--force'),
+    replaceOverlapping: args.includes('--replace-overlapping'),
   }
 }
 

@@ -150,6 +150,7 @@ export class FakeIntervalsIcu implements IntervalsIcuClient {
 
   async putIntervals(activityId: string, intervals: readonly IcuInterval[]): Promise<void> {
     this.maybeFail('putIntervals')
+    refuseOverlaps(intervals)
     this.writes++
     this.require(activityId).intervals = [...intervals]
   }
@@ -272,4 +273,21 @@ function closestIndex(times: readonly number[], targetS: number): number {
   }
 
   return best
+}
+
+/** intervals.icu answers 422 when two intervals share any samples; so does the fake. */
+function refuseOverlaps(intervals: readonly IcuInterval[]): void {
+  const inOrder = [...intervals].sort((left, right) => left.start_index - right.start_index)
+
+  inOrder.slice(1).forEach((interval, offset) => {
+    const previous = inOrder[offset]!
+    if (interval.start_index < previous.end_index) {
+      throw new IntervalsIcuError(
+        `Intervals may not overlap: (${previous.start_index}, ${previous.end_index}) and `
+          + `(${interval.start_index}, ${interval.end_index})`,
+        422,
+        false,
+      )
+    }
+  })
 }

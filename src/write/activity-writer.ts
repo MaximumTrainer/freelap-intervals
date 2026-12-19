@@ -25,6 +25,12 @@ export interface WriteRequest {
   readonly timezone: string
   /** Nudge, in seconds, applied when attaching to a watch recording whose clock drifted. */
   readonly offsetS?: number
+  /**
+   * intervals.icu refuses overlapping intervals, and tiles a recording with its own detected ones.
+   * Only with this set are the athlete's intervals that overlap a Freelap rep dropped; otherwise
+   * the sync stops before writing and says how many there are.
+   */
+  readonly replaceOverlappingIntervals?: boolean
 }
 
 export interface WriteOutcome {
@@ -44,6 +50,18 @@ export class NoStreamsError extends Error {
         + 'Create a new activity from the Freelap timings instead.',
     )
     this.name = 'NoStreamsError'
+  }
+}
+
+/** The activity's own intervals sit where the Freelap reps go, and replacing them was not asked for. */
+export class OverlappingIntervalsError extends Error {
+  constructor(readonly activityId: string, readonly overlapping: readonly IcuInterval[]) {
+    super(
+      `${overlapping.length} of the activity's own intervals overlap the Freelap reps on ${activityId}. `
+        + 'intervals.icu will not hold both: re-run with --replace-overlapping to replace those, '
+        + 'keeping every other interval.',
+    )
+    this.name = 'OverlappingIntervalsError'
   }
 }
 
@@ -206,7 +224,13 @@ export class ActivityWriter {
 
     if (request.choice.mode === 'attach') {
       const theirs = (await this.icu.getIntervals(activity.id)).filter((interval) => !isFreelapInterval(interval.name))
-      await this.icu.putIntervals(activity.id, [...theirs, ...ours].sort(byStartIndex))
+      const overlapping = theirs.filter((interval) => ours.some((rep) => overlaps(interval, rep)))
+      if (overlapping.length > 0 && !request.replaceOverlappingIntervals) {
+        throw new OverlappingIntervalsError(activity.id, overlapping)
+      }
+
+      const kept = theirs.filter((interval) => !overlapping.includes(interval))
+      await this.icu.putIntervals(activity.id, [...kept, ...ours].sort(byStartIndex))
     } else {
       await this.icu.putIntervals(activity.id, ours)
     }
@@ -236,6 +260,10 @@ interface ActivitySnapshot {
   readonly description: string | null
   readonly externalId: string | null
   readonly customFields: Readonly<Record<string, number | string>>
+}
+
+function overlaps(left: IcuInterval, right: IcuInterval): boolean {
+  return left.start_index < right.end_index && right.start_index < left.end_index
 }
 
 function byStartIndex(left: IcuInterval, right: IcuInterval): number {

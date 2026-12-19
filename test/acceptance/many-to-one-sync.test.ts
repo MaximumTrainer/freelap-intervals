@@ -125,6 +125,47 @@ describe('syncing several Freelap workouts onto the one watch recording they wer
   })
 })
 
+describe('syncing onto a recording whose intervals intervals.icu has already detected', () => {
+  /** intervals.icu tiles a recording with its own work and recovery intervals; these cover every sprint. */
+  const detectedIntervals = () => [
+    { type: 'WORK' as const, name: 'Warmup', start_index: 0, end_index: 577 },
+    { type: 'WORK' as const, name: '', start_index: 1200, end_index: 2300 },
+    { type: 'WORK' as const, name: '', start_index: 2400, end_index: 3100 },
+    { type: 'WORK' as const, name: '', start_index: 3300, end_index: 4800 },
+    { type: 'WORK' as const, name: 'Cooldown', start_index: 4837, end_index: 5059 },
+  ]
+
+  it('refuses before writing anything, naming how many of them the reps would overlap', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aTrackMorning(), itsRecording())
+    await icu.putIntervals(morning.id, detectedIntervals())
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    const group = [blocks.sourceId, flying.sourceId, sixties.sourceId]
+
+    await expect(app.syncMany(group, { mode: 'attach', activityId: morning.id })).rejects.toThrow(
+      /3 of the activity's own intervals overlap the Freelap reps/,
+    )
+    expect(icu.intervalsOf(morning.id)).toEqual(detectedIntervals())
+  })
+
+  it('replaces only the overlapping ones when told to, and keeps the rest', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aTrackMorning(), itsRecording())
+    await icu.putIntervals(morning.id, detectedIntervals())
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    const group = [blocks.sourceId, flying.sourceId, sixties.sourceId]
+
+    const outcome = await app.syncMany(group, { mode: 'attach', activityId: morning.id }, {
+      replaceOverlappingIntervals: true,
+    })
+
+    expect(outcome.verification).toEqual({ status: 'pass', diffs: [] })
+    const names = icu.intervalsOf(morning.id).map((interval) => interval.name)
+    expect(names).toHaveLength(14)
+    expect([names[0], names[13]]).toEqual(['Warmup', 'Cooldown'])
+  })
+})
+
 describe('syncing one stamped MyFreelap workout onto its watch recording', () => {
   it('places each rep on the sprint the watch saw, since the export has no time per rep', async () => {
     const { app, icu } = aTestApp()

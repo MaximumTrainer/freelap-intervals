@@ -78,6 +78,8 @@ export interface SyncOptions {
   readonly offsetS?: number
   /** Bypass the content-hash short-circuit and force a full write. */
   readonly force?: boolean
+  /** Drop the activity's own intervals where they overlap a Freelap rep; see `WriteRequest`. */
+  readonly replaceOverlappingIntervals?: boolean
 }
 
 /**
@@ -353,6 +355,7 @@ export class SyncApplication {
         athleteId: this.options.athleteId,
         timezone: await this.timezone(),
         ...(options.offsetS === undefined ? {} : { offsetS: options.offsetS }),
+        ...(options.replaceOverlappingIntervals ? { replaceOverlappingIntervals: true } : {}),
       })
     } catch (error) {
       for (const session of sessions) await this.recordFailure(session, sessions, choice, error)
