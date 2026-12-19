@@ -1,0 +1,14 @@
+﻿"Please use ; for delimiter"
+Workout - 22/11/2026 n2
+
+Date;Time;Exercise;Team;N° of athletes
+11/22/2026;09:29;Sprint;;1
+
+N;ID;REACTION TIME;TIME;GAP;DIST. (m);SPEED (m/s);L2 - 50;SPD 2;L1 - 100;SPD 1
+7;ATH;Invalid;01:38.08 (2);-;150;1.53;06.23;8.03;01:31.85;1.09
+6;ATH;Invalid;TIME OUT;;-;-
+5;ATH;Invalid;TIME OUT;;-;-
+4;ATH;Invalid;TIME OUT;;-;-
+3;ATH;False Start;TIME OUT;;-;-
+2;ATH;False Start;TIME OUT;;-;-
+1;ATH;Invalid;TIME OUT;;-;-
