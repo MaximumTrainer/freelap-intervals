@@ -1,0 +1,75 @@
+# What MyFreelap's own API really returns (#32)
+
+Captured on 2026-12-19 from the MyFreelap web app (app.freelap.com), signed in as the athlete,
+by watching the requests the app itself makes. Nothing here was sent by us: the app's own calls
+were read in the page, and every identifying value was redacted before it was saved (initials
+`ATH`, user, device and chip ids, chip frames). The redacted payloads are
+[`test/fixtures/myfreelap-api-workouts.json`](../test/fixtures/myfreelap-api-workouts.json) (one
+whole workout, every field the API sends) and
+[`test/fixtures/myfreelap-api-history.json`](../test/fixtures/myfreelap-api-history.json) (the
+athlete's 14 workouts, trimmed to the fields we read).
+
+## The shape
+
+| | What the app does |
+| --- | --- |
+| Base URL | `https://api.prod.freelap.com` — not `api.myfreelap.com`, which the adapter assumes and which belongs to an older app |
+| Sign-in | OAuth 2: `/oauth2/token`, authorization code with PKCE, then `refresh_token`. A bearer token on every call |
+| Workouts | `GET /v1/workouts?modifiedSince=<ISO instant>`: `{ modifiedSince, created: [workout], updated: [workout], all: [id] }`. An incremental sync, not a list-then-detail pair. `/v1/workouts/paginated` also exists |
+| Others seen | `/v1/exercises`, `/v1/users` and the app's settings endpoints; none carries timing |
+
+A workout:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | UUID. Becomes the session id `myfreelap-<id>` |
+| `workoutDateTime` | A UTC instant: when the workout was saved, at or just after its last rep |
+| `name` | `Workout - 19/12/2026 n2`, as the app lists it |
+| `distances` | `"40.0,20.0"`: the length of each lap in metres, as the workout was set up. Null when it was not |
+| `athletesResults[]` | One per rep, newest first |
+
+A result:
+
+| Field | Meaning |
+| --- | --- |
+| `num` | The rep's number |
+| `time` | `"09.48"` or `"01:38.08"`; empty when nothing was timed |
+| `lapValue` | The time in hundredths; negative when the app voided the rep (`-3`, `-10`) |
+| `mills` | Epoch milliseconds when the app logged the result: 2 to 20 s after the finish on 19/12 |
+| `laps[]` | `{ lapTime, splitTime, positionN, lapValue }`: one per lap, `splitTime` cumulative |
+| `reactionTimeMs` | 65535 when there was no start signal |
+| `initials`, `chipId`, `frame`, `cadence`, `stepsCount`, `stepLength` | Athlete and chip details; cadence and steps were zero on every rep seen |
+
+## Reconciled against the adapter
+
+`src/ingest/myfreelap/` assumed a different API altogether. Field by field:
+
+| The adapter assumes | The API sends | Now |
+| --- | --- | --- |
+| `GET /sessions?from&to` then `GET /sessions/:id` | One `GET /v1/workouts?modifiedSince=` with every workout whole | `readMyFreelapWorkouts` reads the real envelope |
+| A username and password exchanged for a token | OAuth with PKCE in the athlete's browser | Not built: see below |
+| `runs[].timestamp`, a local wall clock per rep | `mills`, a UTC instant near each rep's finish | Kept as `Rep.recordedAt`, used to pick which sprint a rep was |
+| `runs[].time_s` in seconds | `time` as text, `lapValue` in hundredths | Read from `time`, with the CSV reader's parser |
+| `splits[].distance_m` | Laps without distances; the workout's `distances` gives them | Splits built from `distances`, dropped when the two disagree |
+| `avg_speed_kmh`, `max_speed_kmh` | Nothing | Left null rather than invented |
+
+`npm run sync -- import file.json` reads a saved copy of the payload today. That is how the
+athlete's history was synced on 2026-12-19.
+
+## Why `mills` matters
+
+The CSV export stamps only a workout's last rep. On the morning of 19/12, laying reps on the run
+of sprints nearest that stamp put two of twelve on a stride run between reps. `mills` puts each rep
+within seconds of its own finish, so each now goes on the sprint nearest its logged time.
+
+## What still stands in the way of a live adapter
+
+- **Sign-in.** The app signs in through OAuth with PKCE in the athlete's browser. A server-side
+  adapter would need a client registered with Freelap, or would have to hold the athlete's
+  tokens. Design §4.2 forbids background use of an athlete's credentials, and the terms of
+  MyFreelap's API were not found. Ask Freelap before building it.
+- **Fragility.** The API is private and versioned only by its path. The fixtures above are the
+  contract test's ground truth: if a field moves, the reader stops with `AdapterDegradedError`
+  naming it.
+- **Recommendation.** Keep `FREELAP_WEB_ADAPTER` off. Replace `myfreelap-payloads.ts` and the
+  fake MyFreelap API with this shape once Freelap agrees to an integration.

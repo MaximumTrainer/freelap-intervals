@@ -1,14 +1,15 @@
 import { createHash } from 'node:crypto'
 
-import { renderFreelapBlockFor } from '~/domain/description-block'
-import { freelapSessionIdsIn } from '~/domain/freelap-link'
-import { intervalNameFor } from '~/domain/interval-naming'
+import { renderFreelapBlockFor, withoutFreelapBlock } from '~/domain/description-block'
+import { freelapSessionIdsIn, sessionsCarriedBy } from '~/domain/freelap-link'
+import { intervalNameFor, isFreelapInterval } from '~/domain/interval-naming'
 import type { SprintSession } from '~/domain/sprint-session'
 import type { SyncChoice } from '~/domain/sync-choice'
 import { epochMsOfLocal } from '~/domain/zoned-time'
 import type { IcuStreams, IntervalsIcuClient } from '~/icu/intervals-icu-client'
 import type { MappingOverrides, UnmappedColumn } from '~/ingest/csv/column-mapping'
 import type { CsvImportOptions } from '~/ingest/csv/csv-adapter'
+import { readMyFreelapWorkouts } from '~/ingest/myfreelap/myfreelap-workouts'
 import { inspectCsv, readSessions } from '~/ingest/csv/csv-adapter'
 import type { LedgerEntry, SyncLedger } from '~/ledger/sync-ledger'
 import type { ActivityCandidate } from '~/match/matcher'
@@ -54,6 +55,13 @@ export interface SyncOutcome {
   readonly entry: LedgerEntry
   /** Set when the write was skipped because the content, activity and offset are unchanged. */
   readonly skipped?: true
+}
+
+/** What taking a sync back off an activity removed, and which sessions no longer own it. */
+export interface UnsyncOutcome {
+  readonly activityId: string
+  readonly sourceIds: readonly string[]
+  readonly intervalsRemoved: number
 }
 
 export interface CsvImportResult {
@@ -125,6 +133,19 @@ export class SyncApplication {
       fingerprint: inspection.fingerprint,
       unmapped: inspection.unmapped,
     }
+  }
+
+  /**
+   * Imports the workouts MyFreelap's own API returns. Each rep keeps the moment the app logged it,
+   * which tells a rep apart from a stride when the reps are placed on a watch recording.
+   */
+  async importMyFreelapWorkouts(json: string): Promise<SprintSession[]> {
+    const sessions = readMyFreelapWorkouts(JSON.parse(json) as unknown, {
+      timezone: await this.timezone(),
+      sport: this.options.csv?.sport ?? 'run',
+    })
+
+    return this.importSessions(sessions)
   }
 
   /**
@@ -310,6 +331,32 @@ export class SyncApplication {
   }
 
   /**
+   * Takes what a sync wrote back off an activity — our intervals, our description block, our claim
+   * in its external id where we made one — so the workouts can be written again, for instance from MyFreelap's API
+   * rather than a CSV. The athlete's own intervals and prose are left as they were. Our session
+   * field is emptied; the numeric summary fields stay until the next sync overwrites them, as
+   * intervals.icu offers no confirmed way to clear a number.
+   */
+  async unsync(activityId: string): Promise<UnsyncOutcome> {
+    const activity = await this.icu.getActivity(activityId)
+    const sourceIds = sessionsCarriedBy(activity)
+    if (sourceIds.length === 0) throw new Error(`Activity ${activityId} carries no Freelap sync`)
+
+    const intervals = await this.icu.getIntervals(activityId)
+    const theirs = intervals.filter((interval) => !isFreelapInterval(interval.name))
+    await this.icu.putIntervals(activityId, theirs)
+    await this.icu.updateActivity(activityId, {
+      description: withoutFreelapBlock(activity.description),
+      ...(freelapSessionIdsIn(activity.external_id).length > 0 ? { external_id: '' } : {}),
+    })
+    if (activity.custom_fields?.FlSessionId !== undefined) {
+      await this.icu.setCustomFields(activityId, { FlSessionId: '' })
+    }
+
+    return { activityId, sourceIds, intervalsRemoved: intervals.length - theirs.length }
+  }
+
+  /**
    * Re-runs the read-back checks against what intervals.icu holds right now — for the whole
    * group when the session was written alongside others, since they share one activity.
    */
@@ -332,7 +379,7 @@ export class SyncApplication {
 
   /** The sessions an activity says it carries, when this one is among them; otherwise just this one. */
   private async groupOf(sourceId: string, activityId: string): Promise<string[]> {
-    const owners = freelapSessionIdsIn((await this.icu.getActivity(activityId)).external_id)
+    const owners = sessionsCarriedBy(await this.icu.getActivity(activityId))
 
     return owners.includes(sourceId) ? owners : [sourceId]
   }

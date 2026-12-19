@@ -1,0 +1,681 @@
+{
+  "modifiedSince": "2026-12-19T13:23:50.317Z",
+  "created": [
+    {
+      "id": "54940499-271a-43ff-bda4-efffc548c06f",
+      "workoutDateTime": "2026-10-31T10:07:30.000Z",
+      "sportId": 5,
+      "name": "Workout - 31/10/2026",
+      "distances": "200.0",
+      "withDistance": true,
+      "athletesResults": [
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "01:16.50",
+          "lapValue": 7650,
+          "mills": 1793441241837,
+          "hasLaps": false,
+          "reactionTimeMs": 0,
+          "laps": []
+        }
+      ]
+    },
+    {
+      "id": "63a74628-2191-4e42-93a2-a8bb406d3861",
+      "workoutDateTime": "2026-10-31T10:08:52.000Z",
+      "sportId": 5,
+      "name": "Workout - 31/10/2026 n2",
+      "distances": null,
+      "withDistance": false,
+      "athletesResults": [
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "01.25",
+          "lapValue": 125,
+          "mills": 1793441327089,
+          "hasLaps": false,
+          "reactionTimeMs": 65535,
+          "laps": []
+        }
+      ]
+    },
+    {
+      "id": "455b3aab-c8a4-456b-abc2-c40e86abaf05",
+      "workoutDateTime": "2026-10-31T10:13:52.000Z",
+      "sportId": 5,
+      "name": "Workout - 31/10/2026 n3",
+      "distances": null,
+      "withDistance": false,
+      "athletesResults": [
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "01.25",
+          "lapValue": 125,
+          "mills": 1793441506643,
+          "hasLaps": false,
+          "reactionTimeMs": 65535,
+          "laps": []
+        }
+      ]
+    },
+    {
+      "id": "a7f6042c-5bda-44fb-b7d2-6c46e2d1df45",
+      "workoutDateTime": "2026-10-31T10:21:11.000Z",
+      "sportId": 5,
+      "name": "Workout - 31/10/2026 n5",
+      "distances": "200.0",
+      "withDistance": true,
+      "athletesResults": [
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "32.25",
+          "lapValue": 3225,
+          "mills": 1793441837286,
+          "hasLaps": true,
+          "reactionTimeMs": 275,
+          "laps": [
+            {
+              "lapTime": "25.67",
+              "splitTime": "25.67",
+              "positionN": 0,
+              "lapValue": 2566
+            },
+            {
+              "lapTime": "06.59",
+              "splitTime": "32.25",
+              "positionN": 1,
+              "lapValue": 658
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "31aa2ffc-b608-400a-9a42-f7b283b1f0fc",
+      "workoutDateTime": "2026-10-31T10:37:55.000Z",
+      "sportId": 5,
+      "name": "Workout - 31/10/2026 n6",
+      "distances": "150.0,50.0",
+      "withDistance": true,
+      "athletesResults": [
+        {
+          "num": 3,
+          "initials": "ATH",
+          "time": "05:43.21",
+          "lapValue": -3,
+          "mills": 1793443055850,
+          "hasLaps": true,
+          "reactionTimeMs": 0,
+          "laps": [
+            {
+              "lapTime": "40.74",
+              "splitTime": "08:53.56",
+              "positionN": 0,
+              "lapValue": 4074
+            },
+            {
+              "lapTime": "04:55.36",
+              "splitTime": "13:48.92",
+              "positionN": 1,
+              "lapValue": 29536
+            },
+            {
+              "lapTime": "07.10",
+              "splitTime": "13:56.02",
+              "positionN": 2,
+              "lapValue": 710
+            }
+          ]
+        },
+        {
+          "num": 2,
+          "initials": "ATH",
+          "time": "59.22",
+          "lapValue": -3,
+          "mills": 1793443023802,
+          "hasLaps": false,
+          "reactionTimeMs": 0,
+          "laps": []
+        },
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "33.78",
+          "lapValue": 3378,
+          "mills": 1793442253603,
+          "hasLaps": true,
+          "reactionTimeMs": 163,
+          "laps": [
+            {
+              "lapTime": "27.20",
+              "splitTime": "27.20",
+              "positionN": 0,
+              "lapValue": 2720
+            },
+            {
+              "lapTime": "06.58",
+              "splitTime": "33.78",
+              "positionN": 1,
+              "lapValue": 658
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e1ffa909-6f04-4582-a94b-1b55fdc36af8",
+      "workoutDateTime": "2026-11-07T11:09:57.000Z",
+      "sportId": 5,
+      "name": "Workout - 07/11/2026 n3",
+      "distances": "60.0,60.0",
+      "withDistance": true,
+      "athletesResults": [
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1794049115258,
+          "hasLaps": false,
+          "reactionTimeMs": 65535,
+          "laps": []
+        }
+      ]
+    },
+    {
+      "id": "4fbf4352-dfc1-40a1-b0c7-c91cc5c4a9a4",
+      "workoutDateTime": "2026-11-15T08:48:04.000Z",
+      "sportId": 5,
+      "name": "Workout - 15/11/2026 n2",
+      "distances": null,
+      "withDistance": false,
+      "athletesResults": [
+        {
+          "num": 5,
+          "initials": "ATH",
+          "time": "14.98",
+          "lapValue": 1498,
+          "mills": 1794732445737,
+          "hasLaps": true,
+          "reactionTimeMs": 5044,
+          "laps": [
+            {
+              "lapTime": "07.97",
+              "splitTime": "07.97",
+              "positionN": 0,
+              "lapValue": 796
+            },
+            {
+              "lapTime": "07.02",
+              "splitTime": "14.98",
+              "positionN": 1,
+              "lapValue": 701
+            }
+          ]
+        },
+        {
+          "num": 4,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1794732292844,
+          "hasLaps": false,
+          "reactionTimeMs": 65535,
+          "laps": []
+        },
+        {
+          "num": 3,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1794732291820,
+          "hasLaps": false,
+          "reactionTimeMs": 65535,
+          "laps": []
+        },
+        {
+          "num": 2,
+          "initials": "ATH",
+          "time": "16.24",
+          "lapValue": 1624,
+          "mills": 1794731830191,
+          "hasLaps": true,
+          "reactionTimeMs": 49,
+          "laps": [
+            {
+              "lapTime": "08.53",
+              "splitTime": "08.53",
+              "positionN": 0,
+              "lapValue": 853
+            },
+            {
+              "lapTime": "07.70",
+              "splitTime": "16.24",
+              "positionN": 1,
+              "lapValue": 770
+            }
+          ]
+        },
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1794731809236,
+          "hasLaps": false,
+          "reactionTimeMs": 2,
+          "laps": []
+        }
+      ]
+    },
+    {
+      "id": "03791d36-ae84-45fb-a0e7-e66caccbe670",
+      "workoutDateTime": "2026-11-22T09:16:50.000Z",
+      "sportId": 5,
+      "name": "Workout - 22/11/2026",
+      "distances": "100.0,50.0",
+      "withDistance": true,
+      "athletesResults": [
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "30.18",
+          "lapValue": 3018,
+          "mills": 1795338742465,
+          "hasLaps": false,
+          "reactionTimeMs": 65535,
+          "laps": []
+        }
+      ]
+    },
+    {
+      "id": "5a0c9bec-b9bd-447e-b11d-e8b0191be630",
+      "workoutDateTime": "2026-11-22T09:29:19.000Z",
+      "sportId": 5,
+      "name": "Workout - 22/11/2026 n2",
+      "distances": "100.0,50.0",
+      "withDistance": true,
+      "athletesResults": [
+        {
+          "num": 7,
+          "initials": "ATH",
+          "time": "01:38.08",
+          "lapValue": 9808,
+          "mills": 1795339231155,
+          "hasLaps": true,
+          "reactionTimeMs": 65535,
+          "laps": [
+            {
+              "lapTime": "01:31.85",
+              "splitTime": "01:31.85",
+              "positionN": 0,
+              "lapValue": 9185
+            },
+            {
+              "lapTime": "06.23",
+              "splitTime": "01:38.08",
+              "positionN": 1,
+              "lapValue": 623
+            }
+          ]
+        },
+        {
+          "num": 6,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1795339123263,
+          "hasLaps": false,
+          "reactionTimeMs": 65535,
+          "laps": []
+        },
+        {
+          "num": 5,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1795339108859,
+          "hasLaps": false,
+          "reactionTimeMs": 65535,
+          "laps": []
+        },
+        {
+          "num": 4,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1795339107807,
+          "hasLaps": false,
+          "reactionTimeMs": 65535,
+          "laps": []
+        },
+        {
+          "num": 3,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1795339103120,
+          "hasLaps": false,
+          "reactionTimeMs": 5022,
+          "laps": []
+        },
+        {
+          "num": 2,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1795339097542,
+          "hasLaps": false,
+          "reactionTimeMs": 5043,
+          "laps": []
+        },
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1795339097454,
+          "hasLaps": false,
+          "reactionTimeMs": 65535,
+          "laps": []
+        }
+      ]
+    },
+    {
+      "id": "85c8684f-04c3-4942-af3c-912a30b881fc",
+      "workoutDateTime": "2026-11-22T16:20:10.000Z",
+      "sportId": 5,
+      "name": "Workout - 22/11/2026 n5",
+      "distances": null,
+      "withDistance": false,
+      "athletesResults": [
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "04.77",
+          "lapValue": 477,
+          "mills": 1795364333445,
+          "hasLaps": false,
+          "reactionTimeMs": 0,
+          "laps": []
+        }
+      ]
+    },
+    {
+      "id": "77588cef-424f-4ad2-8241-a0b3bdfd247c",
+      "workoutDateTime": "2026-11-30T09:37:05.000Z",
+      "sportId": 5,
+      "name": "Workout - 30/11/2026 n2",
+      "distances": "60.0,40.0",
+      "withDistance": true,
+      "athletesResults": [
+        {
+          "num": 2,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1796031242323,
+          "hasLaps": false,
+          "reactionTimeMs": 195,
+          "laps": []
+        },
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "",
+          "lapValue": -10,
+          "mills": 1796030754714,
+          "hasLaps": false,
+          "reactionTimeMs": 229,
+          "laps": []
+        }
+      ]
+    },
+    {
+      "id": "3c84f99c-ea24-4019-9edd-2bbc8aa8ae34",
+      "workoutDateTime": "2026-12-19T10:14:21.000Z",
+      "sportId": 5,
+      "name": "Workout - 19/12/2026",
+      "distances": "30.0",
+      "withDistance": true,
+      "athletesResults": [
+        {
+          "num": 5,
+          "initials": "ATH",
+          "time": "04.95",
+          "lapValue": 495,
+          "mills": 1797675255281,
+          "hasLaps": false,
+          "reactionTimeMs": 5020,
+          "laps": []
+        },
+        {
+          "num": 4,
+          "initials": "ATH",
+          "time": "05.13",
+          "lapValue": 513,
+          "mills": 1797675007977,
+          "hasLaps": false,
+          "reactionTimeMs": 171,
+          "laps": []
+        },
+        {
+          "num": 3,
+          "initials": "ATH",
+          "time": "04.95",
+          "lapValue": 495,
+          "mills": 1797674753268,
+          "hasLaps": false,
+          "reactionTimeMs": 138,
+          "laps": []
+        },
+        {
+          "num": 2,
+          "initials": "ATH",
+          "time": "04.97",
+          "lapValue": 497,
+          "mills": 1797674507219,
+          "hasLaps": false,
+          "reactionTimeMs": 156,
+          "laps": []
+        },
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "05.03",
+          "lapValue": 503,
+          "mills": 1797674002620,
+          "hasLaps": false,
+          "reactionTimeMs": 172,
+          "laps": []
+        }
+      ]
+    },
+    {
+      "id": "4f8f6076-a176-44c3-b04e-cf89c8860686",
+      "workoutDateTime": "2026-12-19T10:28:43.000Z",
+      "sportId": 5,
+      "name": "Workout - 19/12/2026 n2",
+      "distances": "40.0,20.0",
+      "withDistance": true,
+      "athletesResults": [
+        {
+          "num": 2,
+          "initials": "ATH",
+          "time": "09.90",
+          "lapValue": 990,
+          "mills": 1797676078531,
+          "hasLaps": true,
+          "reactionTimeMs": 159,
+          "laps": [
+            {
+              "lapTime": "07.71",
+              "splitTime": "07.71",
+              "positionN": 0,
+              "lapValue": 770
+            },
+            {
+              "lapTime": "02.19",
+              "splitTime": "09.90",
+              "positionN": 1,
+              "lapValue": 219
+            }
+          ]
+        },
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "09.48",
+          "lapValue": 948,
+          "mills": 1797675556151,
+          "hasLaps": true,
+          "reactionTimeMs": 203,
+          "laps": [
+            {
+              "lapTime": "07.32",
+              "splitTime": "07.32",
+              "positionN": 0,
+              "lapValue": 732
+            },
+            {
+              "lapTime": "02.16",
+              "splitTime": "09.48",
+              "positionN": 1,
+              "lapValue": 216
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b104b0e7-1e9f-4ee7-a2c0-0d8fb58cb105",
+      "workoutDateTime": "2026-12-19T10:55:29.000Z",
+      "sportId": 5,
+      "name": "Workout - 19/12/2026 n3",
+      "distances": "30.0,30.0",
+      "withDistance": true,
+      "athletesResults": [
+        {
+          "num": 5,
+          "initials": "ATH",
+          "time": "08.07",
+          "lapValue": 807,
+          "mills": 1797677711315,
+          "hasLaps": true,
+          "reactionTimeMs": 150,
+          "laps": [
+            {
+              "lapTime": "04.94",
+              "splitTime": "04.94",
+              "positionN": 0,
+              "lapValue": 494
+            },
+            {
+              "lapTime": "03.13",
+              "splitTime": "08.07",
+              "positionN": 1,
+              "lapValue": 312
+            }
+          ]
+        },
+        {
+          "num": 4,
+          "initials": "ATH",
+          "time": "08.20",
+          "lapValue": 820,
+          "mills": 1797677349067,
+          "hasLaps": true,
+          "reactionTimeMs": 171,
+          "laps": [
+            {
+              "lapTime": "04.97",
+              "splitTime": "04.97",
+              "positionN": 0,
+              "lapValue": 497
+            },
+            {
+              "lapTime": "03.23",
+              "splitTime": "08.20",
+              "positionN": 1,
+              "lapValue": 322
+            }
+          ]
+        },
+        {
+          "num": 3,
+          "initials": "ATH",
+          "time": "08.00",
+          "lapValue": 800,
+          "mills": 1797676980167,
+          "hasLaps": true,
+          "reactionTimeMs": 126,
+          "laps": [
+            {
+              "lapTime": "04.86",
+              "splitTime": "04.86",
+              "positionN": 0,
+              "lapValue": 485
+            },
+            {
+              "lapTime": "03.15",
+              "splitTime": "08.00",
+              "positionN": 1,
+              "lapValue": 314
+            }
+          ]
+        },
+        {
+          "num": 2,
+          "initials": "ATH",
+          "time": "08.29",
+          "lapValue": 829,
+          "mills": 1797676610387,
+          "hasLaps": true,
+          "reactionTimeMs": 133,
+          "laps": [
+            {
+              "lapTime": "04.99",
+              "splitTime": "04.99",
+              "positionN": 0,
+              "lapValue": 499
+            },
+            {
+              "lapTime": "03.30",
+              "splitTime": "08.29",
+              "positionN": 1,
+              "lapValue": 330
+            }
+          ]
+        },
+        {
+          "num": 1,
+          "initials": "ATH",
+          "time": "08.01",
+          "lapValue": 801,
+          "mills": 1797676398166,
+          "hasLaps": true,
+          "reactionTimeMs": 165,
+          "laps": [
+            {
+              "lapTime": "04.86",
+              "splitTime": "04.86",
+              "positionN": 0,
+              "lapValue": 485
+            },
+            {
+              "lapTime": "03.16",
+              "splitTime": "08.01",
+              "positionN": 1,
+              "lapValue": 315
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "updated": []
+}

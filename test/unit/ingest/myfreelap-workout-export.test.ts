@@ -82,3 +82,64 @@ describe('reading the workout export the MyFreelap app writes today', () => {
     expect(inspection.dialect).toEqual({ delimiter: ';', decimal: '.' })
   })
 })
+
+describe('reading real workout exports with reps the pods could not time', () => {
+  it('skips a rep that timed out or was never finished, keeping the timed ones in order', () => {
+    const session = theOnlySession(readSessions(csvFixture('myfreelap-workout-timeouts-120m.csv'), inLondon))
+
+    expect(session.reps).toEqual([
+      {
+        index: 1,
+        wallClock: null,
+        totalS: 16.24,
+        distanceM: null,
+        splits: [],
+        avgSpeedMps: null,
+        maxSpeedMps: null,
+      },
+      {
+        index: 2,
+        wallClock: null,
+        totalS: 14.98,
+        distanceM: null,
+        splits: [],
+        avgSpeedMps: null,
+        maxSpeedMps: null,
+      },
+    ])
+  })
+
+  it('skips a rep the app marked NOT VALID, and keeps no splits when a lap time is missing from the row', () => {
+    const session = theOnlySession(readSessions(csvFixture('myfreelap-workout-not-valid-200m.csv'), inLondon))
+
+    expect(session.reps).toEqual([
+      {
+        index: 1,
+        wallClock: null,
+        totalS: 33.78,
+        distanceM: 200,
+        splits: [],
+        avgSpeedMps: 5.92,
+        maxSpeedMps: null,
+      },
+    ])
+  })
+
+  it('reads a rep time written in minutes, "01:38.08 (2)" as 98.08 seconds', () => {
+    const session = theOnlySession(readSessions(csvFixture('myfreelap-workout-minutes-150m.csv'), inLondon))
+
+    expect(session.reps.map((rep) => rep.totalS)).toEqual([98.08])
+  })
+
+  it('reads a single rep in minutes with no lap columns', () => {
+    const session = theOnlySession(readSessions(csvFixture('myfreelap-workout-single-minute-rep.csv'), inLondon))
+
+    expect(session).toMatchObject({ distanceM: 200, summary: { count: 1, bestS: 76.5 } })
+  })
+
+  it('refuses a workout in which no rep was timed, saying so', () => {
+    expect(() => readSessions(csvFixture('myfreelap-workout-untimed.csv'), inLondon)).toThrow(
+      'The workout export has no timed reps',
+    )
+  })
+})

@@ -139,6 +139,16 @@ const aTrackMorningIn = (cli: ReturnType<typeof aCli>) =>
   )
 
 describe('freelap-sync with several workouts and one recording', () => {
+  it('imports the workouts the MyFreelap API returns, keyed by the app\'s own workout ids', async () => {
+    const cli = aCli()
+
+    const code = await cli.run('import', 'myfreelap-api-history.json')
+
+    expect(code).toBe(0)
+    expect(cli.printed()).toContain('Imported 12 sessions from myfreelap-api-history.json')
+    expect(cli.printed()).toContain('myfreelap-b104b0e7-1e9f-4ee7-a2c0-0d8fb58cb105')
+  })
+
   it('imports several exports in one go', async () => {
     const cli = aCli()
 
@@ -170,6 +180,31 @@ describe('freelap-sync with several workouts and one recording', () => {
 
     expect(code).toBe(1)
     expect(cli.printed()).toMatch(/several sessions .* --attach <activity-id>/i)
+  })
+})
+
+describe('freelap-sync unsync', () => {
+  it('takes every synced workout back off the activity and says what it removed', async () => {
+    const cli = aCli()
+    const morning = aTrackMorningIn(cli)
+    await cli.run('import', ...THIS_MORNINGS_WORKOUTS)
+    const sourceIds = sourceIdsIn(cli.printed())
+    await cli.run('push', ...sourceIds, '--attach', morning.id)
+
+    const code = await cli.run('unsync', morning.id)
+
+    expect(code).toBe(0)
+    expect(cli.printed()).toContain(`Removed 12 Freelap intervals and the Freelap block from activity ${morning.id}`)
+    expect(cli.icu.intervalsOf(morning.id)).toEqual([])
+  })
+
+  it('asks for the activity when none is named', async () => {
+    const cli = aCli()
+
+    const code = await cli.run('unsync')
+
+    expect(code).toBe(1)
+    expect(cli.printed()).toContain('an activity id')
   })
 })
 

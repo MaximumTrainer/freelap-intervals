@@ -5,8 +5,9 @@ import {
   extractFreelapBlock,
   renderFreelapBlock,
   renderFreelapBlockFor,
+  withoutFreelapBlock,
 } from '~/domain/description-block'
-import { externalIdForAll, freelapSessionIdsIn } from '~/domain/freelap-link'
+import { externalIdForAll, freelapSessionIdsIn, sessionsCarriedBy } from '~/domain/freelap-link'
 import { intervalNameFor, isFreelapInterval } from '~/domain/interval-naming'
 
 import { aRep, aSession } from '../../support/builders'
@@ -114,6 +115,22 @@ describe('applyFreelapBlock', () => {
   })
 })
 
+describe('withoutFreelapBlock', () => {
+  it('takes the block out and closes the gap it leaves in the athlete text', () => {
+    const existing = `Before.\n\n<!-- freelap:start -->\nold\n<!-- freelap:end -->\n\nAfter.`
+
+    expect(withoutFreelapBlock(existing)).toBe('Before.\n\nAfter.')
+  })
+
+  it('leaves nothing when the block was the whole description', () => {
+    expect(withoutFreelapBlock('<!-- freelap:start -->\nold\n<!-- freelap:end -->')).toBe('')
+  })
+
+  it('leaves a description with no block as it was', () => {
+    expect(withoutFreelapBlock('Morning track session.')).toBe('Morning track session.')
+  })
+})
+
 describe('extractFreelapBlock', () => {
   it('returns the block we own, ignoring the athlete text', () => {
     const description = 'Before.\n\n<!-- freelap:start -->\nmine\n<!-- freelap:end -->\n\nAfter.'
@@ -176,5 +193,21 @@ describe('marks for several sessions written to one activity', () => {
     expect(freelapSessionIdsIn('freelap:csv-blocks')).toEqual(['csv-blocks'])
     expect(freelapSessionIdsIn('strava:123')).toEqual([])
     expect(freelapSessionIdsIn(null)).toEqual([])
+  })
+})
+
+describe('which Freelap sessions an activity carries', () => {
+  it('reads them from the external id we set', () => {
+    expect(sessionsCarriedBy({ external_id: 'freelap:csv-a,csv-b', custom_fields: {} })).toEqual(['csv-a', 'csv-b'])
+  })
+
+  it('reads them from our session field when the external id belongs to the watch', () => {
+    const activity = { external_id: 'garmin-25159876830', custom_fields: { FlSessionId: 'csv-a,csv-b' } }
+
+    expect(sessionsCarriedBy(activity)).toEqual(['csv-a', 'csv-b'])
+  })
+
+  it('is none when neither names a Freelap session', () => {
+    expect(sessionsCarriedBy({ external_id: 'garmin-25159876830' })).toEqual([])
   })
 })

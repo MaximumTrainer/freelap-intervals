@@ -228,10 +228,12 @@ CI runs `npm run check` on every push and pull request (Node 20 and 22). It must
    benefit. The decision can be reopened if beta athletes (B6) specifically ask for it and if the
    API (B4) confirms streams can be removed cleanly for rollback.
 9. **Interval ownership is by name only (C6 limitation).** An interval is recognised as ours when
-   its name matches `FL #<n>`. If an athlete manually names one of their own intervals `FL #1`,
-   the next re-sync will treat it as ours and replace it. The planned mitigation is a `freelap`
-   marker tag on each interval (pending confirmation of the intervals.icu interval tag API in B4).
-   Until then, this edge case is documented rather than prevented.
+   its name matches `FL #<n>` (or `FL #<set>.<rep>`). If an athlete manually names one of their own
+   intervals `FL #1`, the next re-sync will treat it as ours and replace it; if they rename one of
+   ours, the next re-sync keeps it as theirs. A `freelap` tag on each interval was the planned
+   mitigation, but intervals.icu's interval model has no tag or free-form field to carry one
+   (confirmed against its OpenAPI spec, see [docs/intervals-icu-api.md](docs/intervals-icu-api.md)),
+   so this edge case is documented rather than prevented.
 
 ## Deployment
 
@@ -269,12 +271,11 @@ readiness probe: it checks database connectivity and that all migrations have be
   is steered back to CSV. The adapter stays off until `FREELAP_WEB_ADAPTER=on`.
 - **The intervals.icu OAuth app** must be registered with intervals.icu (name, description,
   website, logo, privacy policy, redirect URIs). [PRIVACY.md](PRIVACY.md) is the policy to publish.
-- **Endpoint shapes to confirm against the live API** before first real use, as the design's §12
-  also warns — particularly custom fields (`/api/v1/athlete/{id}/custom-item`), the streams
-  response, and the OAuth token URL. They are isolated in
-  [http-intervals-icu-client.ts](src/icu/http-intervals-icu-client.ts) and
-  [oauth-client.ts](src/auth/oauth-client.ts); the contract tests pin the shapes this code expects,
-  so a mismatch is a one-file fix.
+- **Two intervals.icu shapes the code still gets wrong.** The endpoints were checked against the
+  live API (see [docs/intervals-icu-api.md](docs/intervals-icu-api.md)). The API-key path, custom
+  fields, streams, intervals and upload match. The OAuth token response (no refresh tokens) and
+  the webhook payload do not, and both have their own issues; neither can be exercised until the
+  OAuth app is registered.
 - **A cloud KMS.** [`KeyManagementService`](src/security/key-management.ts) is the port;
   [`LocalKeyManagementService`](src/security/local-kms.ts) is the self-hosted implementation. An
   AWS/GCP KMS adapter implements two methods.

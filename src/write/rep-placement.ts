@@ -71,12 +71,7 @@ function isStampedWithoutRepClocks(session: SprintSession): boolean {
 
 function placeOnSprints(session: SprintSession, request: PlacementRequest, setNumber: number | undefined): PlacedRep[] {
   const placements = placeRepsOnEfforts(session, request.streams, request.activityStartEpochMs)
-  if (!placements) {
-    throw new RepPlacementError(
-      `Found ${sprintCountFor(session, request.streams)} sprints in the recording for ${session.reps.length} reps `
-        + `of "${session.exerciseName}". Check this is the recording the workout was run in.`,
-    )
-  }
+  if (!placements) throw new RepPlacementError(whyUnplaced(session, request))
 
   const shiftS = request.offsetS ?? 0
 
@@ -87,6 +82,16 @@ function placeOnSprints(session: SprintSession, request: PlacementRequest, setNu
     endS: placements[offset]!.endS + shiftS,
     rep,
   }))
+}
+
+function whyUnplaced(session: SprintSession, request: PlacementRequest): string {
+  if (session.reps.every((rep) => rep.recordedAt !== undefined)) {
+    return `MyFreelap logged a rep of "${session.exerciseName}" where the recording shows no sprint within a minute. `
+      + 'Was the watch paused, or is this another recording?'
+  }
+
+  return `Found ${sprintCountFor(session, request.streams)} sprints in the recording for ${session.reps.length} reps `
+    + `of "${session.exerciseName}". Check this is the recording the workout was run in.`
 }
 
 function refuseOverlaps(placed: readonly PlacedRep[]): void {

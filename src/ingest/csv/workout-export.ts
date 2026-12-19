@@ -16,8 +16,11 @@ export interface WorkoutExportSettings {
 
 const DIALECT: CsvDialect = { delimiter: ';', decimal: '.' }
 const TIME_PRECISION = 3
-/** "08.07 (2)": the rep time, then how many laps it was timed over. */
-const REP_TIME = /^(\d+(?:\.\d+)?)(?:\s*\(\d+\))?$/
+/** "08.07 (2)" or "01:38.08 (2)": the rep time, then how many laps it was timed over. */
+const REP_TIME = /^(?:(\d+):)?(\d+(?:\.\d+)?)(?:\s*\(\d+\))?$/
+/** What the app writes where the pods timed nothing: a run that timed out, was voided, or never finished. */
+const UNTIMED = new Set(['', 'TIME OUT', 'NOT VALID'])
+const SECONDS_PER_MINUTE = 60
 /** "L2 - 30": lap 2, 30 metres long. Its time sits in this column; its speed and strides follow. */
 const LAP_HEADER = /^L(\d+)\s*-\s*(\d+(?:\.\d+)?)$/
 const UNKNOWN_ATHLETE = 'unknown'
@@ -64,6 +67,8 @@ export function readWorkoutExport(text: string, settings: WorkoutExportSettings)
   if (table.rows.length === 0) throw new Error('The workout export has no reps')
 
   const reps = readReps(table)
+  if (reps.length === 0) throw new Error('The workout export has no timed reps')
+
   const draft = {
     athleteRef: textOr(table.rows[0]?.[columnOf(table, 'ID')], UNKNOWN_ATHLETE),
     startedAt: stampedAt,
@@ -101,11 +106,14 @@ function stampOf(metadata: readonly string[], timezone: string): string {
   return toZonedIso({ ...date, ...time }, timezone)
 }
 
+/** A rep the pods did not time is left out rather than read as a time it never had. */
 function readReps(table: RepTable): Rep[] {
   const laps = lapsOf(table.header)
-  const read = table.rows.map((cells, offset) => {
+  const read = table.rows.flatMap((cells, offset) => {
+    if (isUntimed(cells[columnOf(table, 'TIME')])) return []
+
     try {
-      return readRep(cells, table, laps)
+      return [readRep(cells, table, laps)]
     } catch (cause) {
       throw new Error(`Rep row ${offset + 1}: ${(cause as Error).message}`, { cause })
     }
@@ -134,11 +142,24 @@ function readRep(cells: readonly string[], table: RepTable, laps: readonly Lap[]
   }
 }
 
-function repTimeOf(cell: string | undefined): number {
-  const match = REP_TIME.exec(cell?.trim() ?? '')
-  if (!match) throw new Error(`Cannot read "${cell ?? ''}" as a rep time`)
+function isUntimed(cell: string | undefined): boolean {
+  return UNTIMED.has(cell?.trim() ?? '')
+}
 
-  return roundTo(Number(match[1]), TIME_PRECISION)
+function repTimeOf(cell: string | undefined): number {
+  const seconds = freelapTimeS(cell)
+  if (seconds === null) throw new Error(`Cannot read "${cell ?? ''}" as a rep time`)
+
+  return seconds
+}
+
+/** A time as the MyFreelap app writes it, "08.07", "01:38.08" or "08.07 (2)", in seconds; null if it is not one. */
+export function freelapTimeS(cell: string | undefined): number | null {
+  const match = REP_TIME.exec(cell?.trim() ?? '')
+  if (!match) return null
+
+  const minutes = Number(match[1] ?? 0)
+  return roundTo(minutes * SECONDS_PER_MINUTE + Number(match[2]), TIME_PRECISION)
 }
 
 /** Laps in running order. Each lap's columns follow its "L<n> - <metres>" time column. */
@@ -158,7 +179,7 @@ function intermediateSplits(cells: readonly string[], laps: readonly Lap[]): Spl
   let elapsedS = 0
 
   for (const lap of laps.slice(0, -1)) {
-    const lapS = parseNumberCell(cells[lap.column], DIALECT.decimal)
+    const lapS = lapTimeOf(cells[lap.column])
     if (lapS === null) return []
 
     atM += lap.lengthM
@@ -167,6 +188,11 @@ function intermediateSplits(cells: readonly string[], laps: readonly Lap[]): Spl
   }
 
   return splits
+}
+
+/** A lap time reads like a rep time; a blank or misplaced one leaves the rep without splits. */
+function lapTimeOf(cell: string | undefined): number | null {
+  return freelapTimeS(cell)
 }
 
 function columnOf(table: RepTable, name: string): number {

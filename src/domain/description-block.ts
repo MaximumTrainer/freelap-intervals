@@ -103,6 +103,11 @@ export function applyFreelapBlock(description: string | null | undefined, block:
   return `${existing}\n\n${block}`
 }
 
+/** The athlete's own description, as it was before we wrote to it. */
+export function withoutFreelapBlock(description: string | null | undefined): string {
+  return (description ?? '').replace(/\s*<!-- freelap:start -->[\s\S]*?<!-- freelap:end -->/, '').trim()
+}
+
 export function extractFreelapBlock(description: string | null | undefined): string | null {
   return BLOCK.exec(description ?? '')?.[0] ?? null
 }

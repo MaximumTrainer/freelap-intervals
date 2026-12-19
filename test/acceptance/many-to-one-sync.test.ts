@@ -125,6 +125,107 @@ describe('syncing several Freelap workouts onto the one watch recording they wer
   })
 })
 
+describe('taking a sync back off an activity, so it can be written again from another source', () => {
+  it('removes our intervals, our block and our claim on the activity, and leaves the athlete\'s own', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aTrackMorning(), itsRecording())
+    await icu.putIntervals(morning.id, [{ type: 'WORK', name: 'Warmup', start_index: 0, end_index: 577 }])
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    await app.syncMany([blocks.sourceId, flying.sourceId, sixties.sourceId], { mode: 'attach', activityId: morning.id })
+
+    const released = await app.unsync(morning.id)
+
+    expect(released).toEqual({
+      activityId: morning.id,
+      sourceIds: [blocks.sourceId, flying.sourceId, sixties.sourceId],
+      intervalsRemoved: 12,
+    })
+    expect(icu.intervalsOf(morning.id)).toEqual([{ type: 'WORK', name: 'Warmup', start_index: 0, end_index: 577 }])
+    expect(icu.activity(morning.id)).toMatchObject({
+      external_id: '',
+      description: 'Warmup, block starts, flying 20s, 5×60m.',
+    })
+  })
+
+  it('lets the same workouts, read from MyFreelap\'s API, be written where the CSV ones were', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aTrackMorning(), itsRecording())
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    await app.syncMany([blocks.sourceId, flying.sourceId, sixties.sourceId], { mode: 'attach', activityId: morning.id })
+    const fromTheApi = (await app.importMyFreelapWorkouts(csvFixture('myfreelap-api-history.json')))
+      .filter((session) => session.startedAt.startsWith('2026-12-19'))
+
+    await app.unsync(morning.id)
+    const outcome = await app.syncMany(fromTheApi.map((session) => session.sourceId), {
+      mode: 'attach',
+      activityId: morning.id,
+    })
+
+    expect(outcome.verification).toEqual({ status: 'pass', diffs: [] })
+    expect(icu.intervalsOf(morning.id)).toHaveLength(12)
+  })
+
+  it('writes the same workouts again when they are synced after being taken off', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aTrackMorning(), itsRecording())
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    const group = [blocks.sourceId, flying.sourceId, sixties.sourceId]
+    await app.syncMany(group, { mode: 'attach', activityId: morning.id })
+    await app.unsync(morning.id)
+
+    const again = await app.syncMany(group, { mode: 'attach', activityId: morning.id })
+
+    expect(again).not.toHaveProperty('skipped')
+    expect(icu.intervalsOf(morning.id)).toHaveLength(12)
+  })
+
+  it('refuses an activity that carries no Freelap sync', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aTrackMorning(), itsRecording())
+
+    await expect(app.unsync(morning.id)).rejects.toThrow(`Activity ${morning.id} carries no Freelap sync`)
+  })
+})
+
+describe('syncing onto a watch recording that already carries its own external id', () => {
+  /** Garmin Connect imports keep the watch's file id, so our claim lives only in the FlSessionId field. */
+  const aGarminMorning = () => ({ ...aTrackMorning(), external_id: 'garmin-25159876830' })
+
+  it('verifies the whole group when asked about any one of its workouts', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aGarminMorning(), itsRecording())
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    await app.syncMany([blocks.sourceId, flying.sourceId, sixties.sourceId], { mode: 'attach', activityId: morning.id })
+
+    expect(await app.verify(sixties.sourceId)).toEqual({ status: 'pass', diffs: [] })
+    expect(icu.activity(morning.id).external_id).toBe('garmin-25159876830')
+  })
+
+  it('takes the sync back off, leaving the watch\'s external id alone', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aGarminMorning(), itsRecording())
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    await app.syncMany([blocks.sourceId, flying.sourceId, sixties.sourceId], { mode: 'attach', activityId: morning.id })
+
+    const released = await app.unsync(morning.id)
+
+    expect(released.intervalsRemoved).toBe(12)
+    expect(icu.intervalsOf(morning.id)).toEqual([])
+    expect(icu.activity(morning.id).external_id).toBe('garmin-25159876830')
+  })
+
+  it('refuses to write another session over the group', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aGarminMorning(), itsRecording())
+    const { blocks, flying, sixties } = await importTheMorning(app)
+    await app.syncMany([blocks.sourceId, flying.sourceId], { mode: 'attach', activityId: morning.id })
+
+    const overwrite = app.sync(sixties.sourceId, { mode: 'attach', activityId: morning.id }, { force: true })
+
+    await expect(overwrite).rejects.toThrow(new RegExp(`already carries Freelap session ${blocks.sourceId}`))
+  })
+})
+
 describe('syncing onto a recording whose intervals intervals.icu has already detected', () => {
   /** intervals.icu tiles a recording with its own work and recovery intervals; these cover every sprint. */
   const detectedIntervals = () => [
@@ -203,5 +304,35 @@ describe('syncing one stamped MyFreelap workout onto its watch recording', () =>
       /found 0 sprints .* for 5 reps/i,
     )
     expect(icu.intervalsOf(quietRun.id)).toEqual([])
+  })
+})
+
+describe('syncing workouts read from MyFreelap\'s own API, which logged when each rep was run', () => {
+  it('puts each rep on its own sprint, skipping strides the watch saw between reps', async () => {
+    const { app, icu } = aTestApp()
+    const morning = icu.givenActivity(aTrackMorning(), itsRecording())
+    const imported = await app.importMyFreelapWorkouts(csvFixture('myfreelap-api-history.json'))
+    const thisMorning = imported.filter((session) => session.startedAt.startsWith('2026-12-19'))
+
+    const outcome = await app.syncMany(
+      thisMorning.map((session) => session.sourceId),
+      { mode: 'attach', activityId: morning.id },
+    )
+
+    expect(outcome.verification).toEqual({ status: 'pass', diffs: [] })
+    expect(icu.intervalsOf(morning.id).map((interval) => [interval.name, interval.start_index])).toEqual([
+      ['FL #1.1 · 30m · 5.03s', 952],
+      ['FL #1.2 · 30m · 4.97s', 1473],
+      ['FL #1.3 · 30m · 4.95s', 1722],
+      ['FL #1.4 · 30m · 5.13s', 1969],
+      ['FL #1.5 · 30m · 4.95s', 2216],
+      ['FL #2.1 · 60m · 9.48s', 2462],
+      ['FL #2.2 · 60m · 9.90s', 3022],
+      ['FL #3.1 · 60m · 8.01s', 3349],
+      ['FL #3.2 · 60m · 8.29s', 3554],
+      ['FL #3.3 · 60m · 8.00s', 3929],
+      ['FL #3.4 · 60m · 8.20s', 4306],
+      ['FL #3.5 · 60m · 8.07s', 4679],
+    ])
   })
 })

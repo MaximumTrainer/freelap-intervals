@@ -1,5 +1,5 @@
 import { applyFreelapBlock, renderFreelapBlock, renderFreelapBlockFor } from '~/domain/description-block'
-import { externalIdFor, externalIdForAll, freelapSessionIdsIn } from '~/domain/freelap-link'
+import { externalIdFor, externalIdForAll, freelapSessionIdsIn, sessionsCarriedBy } from '~/domain/freelap-link'
 import { isFreelapInterval } from '~/domain/interval-naming'
 import type { SprintSession } from '~/domain/sprint-session'
 import type { SyncChoice } from '~/domain/sync-choice'
@@ -277,7 +277,7 @@ function byStartIndex(left: IcuInterval, right: IcuInterval): number {
  */
 function refuseIfOwnedByAnotherSession(activity: IcuActivity, sessions: readonly SprintSession[]): void {
   const ours = new Set(sessions.map((session) => session.sourceId))
-  const stranger = freelapSessionIdsIn(activity.external_id).find((owner) => !ours.has(owner))
+  const stranger = sessionsCarriedBy(activity).find((owner) => !ours.has(owner))
   if (stranger === undefined) return
 
   throw new Error(`Activity ${activity.id} already carries Freelap session ${stranger}`)

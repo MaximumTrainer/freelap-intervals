@@ -14,7 +14,7 @@ export interface CliDependencies {
 const USAGE = [
   'Usage: freelap-sync <command>',
   '',
-  '  import <file.csv> [more.csv ...]      read MyFreelap exports and remember their sessions',
+  '  import <file.csv|file.json> [...]     read MyFreelap exports, or its API\'s workouts, and remember them',
   '  list                                  show the sessions imported so far',
   '  plan <session-id>                     show where the session could be written',
   '  push <session-id> [options]           write the session to intervals.icu and verify it',
@@ -26,6 +26,7 @@ const USAGE = [
   '        --force                         bypass the content-hash short-circuit',
   '        --replace-overlapping           replace the activity\'s own intervals where a rep overlaps them',
   '  verify <session-id>                   re-check a synced session against intervals.icu',
+  '  unsync <activity-id>                  take every Freelap rep and the block back off an activity',
 ].join('\n')
 
 const OK = 0
@@ -47,6 +48,8 @@ export async function runCommand(argv: readonly string[], deps: CliDependencies)
         return await push(rest, deps)
       case 'verify':
         return await verify(rest, deps)
+      case 'unsync':
+        return await unsync(rest, deps)
       default:
         deps.out(USAGE)
         return FAILED
@@ -61,13 +64,31 @@ async function importCsv(args: readonly string[], deps: CliDependencies): Promis
   required(args[0], 'a CSV file to import')
 
   for (const path of args) {
-    const sessions = await deps.app.importCsv(await deps.readFile(path))
+    const text = await deps.readFile(path)
+    const sessions = isJson(path) ? await deps.app.importMyFreelapWorkouts(text) : await deps.app.importCsv(text)
 
     deps.out(`Imported ${sessions.length} ${plural(sessions.length, 'session')} from ${path}`)
     for (const session of sessions) deps.out(`  ${describeSession(session)}`)
   }
 
   return OK
+}
+
+async function unsync(args: readonly string[], deps: CliDependencies): Promise<number> {
+  const outcome = await deps.app.unsync(required(args[0], 'an activity id'))
+
+  deps.out(
+    `Removed ${outcome.intervalsRemoved} Freelap ${plural(outcome.intervalsRemoved, 'interval')} and the Freelap `
+      + `block from activity ${outcome.activityId}`,
+  )
+  deps.out(`  it no longer belongs to ${outcome.sourceIds.join(', ')}`)
+
+  return OK
+}
+
+/** A `.json` file is the workouts payload MyFreelap's own API returns; anything else is a CSV export. */
+function isJson(path: string): boolean {
+  return path.toLowerCase().endsWith('.json')
 }
 
 async function listSessions(deps: CliDependencies): Promise<number> {
