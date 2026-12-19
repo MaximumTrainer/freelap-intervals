@@ -17,6 +17,8 @@ export interface Alignment {
   readonly originEpochMs: number
   /** Manual nudge, in seconds, for clock drift between the watch and the Freelap pods. */
   readonly offsetS?: number
+  /** Which set this session is when several share the activity; names its intervals `FL #<set>.<rep>`. */
+  readonly setNumber?: number
 }
 
 /** Places each rep on the activity's clock, ready to be turned into stream indices. */
@@ -33,7 +35,7 @@ export function planIntervals(
 
     return {
       repIndex: lap.repIndex,
-      name: intervalNameFor(session, rep),
+      name: intervalNameFor(session, rep, alignment.setNumber),
       startS: lap.startS + shiftS,
       endS: lap.endS + shiftS,
     }

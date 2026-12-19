@@ -33,6 +33,24 @@ export function renderFreelapBlock(session: SprintSession): string {
   ].join('\n')
 }
 
+/**
+ * The block for every session written to one activity: one fence, one titled table per session,
+ * in the order given. A single session renders exactly as `renderFreelapBlock` always has, so
+ * activities synced before groups existed are not rewritten for nothing.
+ */
+export function renderFreelapBlockFor(sessions: readonly SprintSession[]): string {
+  const [only] = sessions
+  if (sessions.length === 1 && only) return renderFreelapBlock(only)
+
+  const tables = sessions.map((session) => unfenced(renderFreelapBlock(session)))
+
+  return [BLOCK_START, tables.join('\n\n'), BLOCK_END].join('\n')
+}
+
+function unfenced(block: string): string {
+  return block.slice(BLOCK_START.length + 1, -(BLOCK_END.length + 1))
+}
+
 function summaryLine(session: SprintSession): string {
   const { count, bestS, avgS } = session.summary
   const parts = [

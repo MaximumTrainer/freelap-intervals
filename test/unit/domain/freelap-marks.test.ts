@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { applyFreelapBlock, extractFreelapBlock, renderFreelapBlock } from '~/domain/description-block'
+import {
+  applyFreelapBlock,
+  extractFreelapBlock,
+  renderFreelapBlock,
+  renderFreelapBlockFor,
+} from '~/domain/description-block'
+import { externalIdForAll, freelapSessionIdsIn } from '~/domain/freelap-link'
 import { intervalNameFor, isFreelapInterval } from '~/domain/interval-naming'
 
 import { aRep, aSession } from '../../support/builders'
@@ -118,5 +124,57 @@ describe('extractFreelapBlock', () => {
   it('returns null when the description carries no block', () => {
     expect(extractFreelapBlock('Just a run.')).toBeNull()
     expect(extractFreelapBlock(null)).toBeNull()
+  })
+})
+
+describe('marks for several sessions written to one activity', () => {
+  const blocks = aSession({ sourceId: 'csv-blocks', exerciseName: 'Blocks', reps: [aRep({ index: 1, totalS: 5.03 })] })
+  const sixties = aSession({
+    sourceId: 'csv-sixties',
+    exerciseName: 'Sixties',
+    distanceM: 60,
+    reps: [aRep({ index: 1, totalS: 8.01, distanceM: 60 })],
+  })
+
+  it('numbers each interval by its set as well as its rep', () => {
+    expect(intervalNameFor(sixties, aRep({ index: 4, totalS: 8.2, distanceM: 60 }), 3)).toBe('FL #3.4 · 60m · 8.20s')
+  })
+
+  it('recognises a set-numbered interval as one it owns', () => {
+    expect(isFreelapInterval('FL #3.4 · 60m · 8.20s')).toBe(true)
+  })
+
+  it('renders one fenced block holding every session, in order', () => {
+    expect(renderFreelapBlockFor([blocks, sixties])).toBe(
+      [
+        '<!-- freelap:start -->',
+        '### Freelap · Blocks',
+        '1 rep · best 5.03s · avg 5.03s · 30m',
+        '',
+        '| Rep | Time (s) |',
+        '| --- | --- |',
+        '| 1 | 5.03 |',
+        '',
+        '### Freelap · Sixties',
+        '1 rep · best 8.01s · avg 8.01s · 60m',
+        '',
+        '| Rep | Time (s) |',
+        '| --- | --- |',
+        '| 1 | 8.01 |',
+        '<!-- freelap:end -->',
+      ].join('\n'),
+    )
+  })
+
+  it('renders exactly the single-session block for a group of one', () => {
+    expect(renderFreelapBlockFor([blocks])).toBe(renderFreelapBlock(blocks))
+  })
+
+  it('claims the activity for every session, and reads every owner back', () => {
+    expect(externalIdForAll([blocks, sixties])).toBe('freelap:csv-blocks,csv-sixties')
+    expect(freelapSessionIdsIn('freelap:csv-blocks,csv-sixties')).toEqual(['csv-blocks', 'csv-sixties'])
+    expect(freelapSessionIdsIn('freelap:csv-blocks')).toEqual(['csv-blocks'])
+    expect(freelapSessionIdsIn('strava:123')).toEqual([])
+    expect(freelapSessionIdsIn(null)).toEqual([])
   })
 })
