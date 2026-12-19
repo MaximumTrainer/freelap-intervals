@@ -11,6 +11,7 @@ import type { CanonicalField, ColumnMap, MappingOverrides, SpeedUnit, UnmappedCo
 import { mapColumns } from './column-mapping'
 import type { CsvDialect } from './dialect'
 import { detectDialect, parseDelimited } from './dialect'
+import { isWorkoutExport, readWorkoutExport, workoutExportDialect, workoutExportHeaders } from './workout-export'
 
 export interface CsvImportOptions {
   readonly timezone?: string
@@ -52,6 +53,8 @@ const UNKNOWN_EXERCISE = 'Freelap session'
  */
 export function readSessions(text: string, options: CsvImportOptions = {}): SprintSession[] {
   const settings = withDefaults(options)
+  if (isWorkoutExport(text)) return readWorkoutExport(text, settings)
+
   const dialect = detectDialect(text)
   const [header, ...body] = parseDelimited(text, dialect.delimiter)
 
@@ -77,6 +80,11 @@ export interface CsvInspection {
  * place, and how to recognise this layout next time.
  */
 export function inspectCsv(text: string, overrides: MappingOverrides = {}): CsvInspection {
+  if (isWorkoutExport(text)) {
+    const headers = workoutExportHeaders(text)
+    return { fingerprint: fingerprintOf(headers), headers, unmapped: [], dialect: workoutExportDialect() }
+  }
+
   const dialect = detectDialect(text)
   const [headers = []] = parseDelimited(text, dialect.delimiter)
   const columns = mapColumns(headers, overrides)
