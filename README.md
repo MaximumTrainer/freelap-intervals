@@ -278,11 +278,10 @@ readiness probe: it checks database connectivity and that all migrations have be
   athlete needs an OAuth client from Freelap (#46).
 - **The intervals.icu OAuth app** must be registered with intervals.icu (name, description,
   website, logo, privacy policy, redirect URIs). [PRIVACY.md](PRIVACY.md) is the policy to publish.
-- **Two intervals.icu shapes the code still gets wrong.** The endpoints were checked against the
-  live API (see [docs/intervals-icu-api.md](docs/intervals-icu-api.md)). The API-key path, custom
-  fields, streams, intervals and upload match. The OAuth token response (no refresh tokens) and
-  the webhook payload do not, and both have their own issues; neither can be exercised until the
-  OAuth app is registered.
+- **A live check of OAuth and webhooks.** The endpoints were checked against the live API (see
+  [docs/intervals-icu-api.md](docs/intervals-icu-api.md)), and the OAuth token response (no refresh
+  tokens) and the webhook envelope now follow it, tested against the fake. Neither can be exercised
+  for real until the OAuth app is registered.
 - **A cloud KMS.** [`KeyManagementService`](src/security/key-management.ts) is the port;
   [`LocalKeyManagementService`](src/security/local-kms.ts) is the self-hosted implementation. An
   AWS/GCP KMS adapter implements two methods.

@@ -95,7 +95,7 @@ describe('the athlete journey through the web app', () => {
     expect(await web.text(`/sessions/${sourceId}`)).toContain('Verification: pass')
   })
 
-  it('asks the athlete to reconnect when they withdraw access on intervals.icu, there being no token to refresh', async () => {
+  it('asks the athlete to reconnect once they withdraw access, there being no token to refresh', async () => {
     await web.signInAndConnect('athlete@example.com')
     icu.icu.givenActivity({ start_date_local: '2026-08-29T10:10:00', name: 'Morning Run' }, oneHzStreams(1200))
     await web.upload('/sessions/import', csvFixture('flying-30m-semicolon.csv'))
@@ -130,11 +130,7 @@ describe('the athlete journey through the web app', () => {
     await web.runWorker()
 
     await icu.icu.updateActivity('a1', { description: 'the athlete rewrote this' })
-    const webhook = await web.webhook({
-      athlete_id: icu.icu.athleteId,
-      activity_id: 'a1',
-      type: 'ACTIVITY_UPDATED',
-    })
+    const webhook = await web.webhook(anEnvelope(anAnalyzedActivity(icu.icu.athleteId, 'a1')))
 
     expect(webhook.status).toBe(202)
     expect(await web.runWorker()).toBe(1)
@@ -352,11 +348,7 @@ describe('CSRF enforcement', () => {
     await web.post(`/sessions/${sourceId}/sync`, { activityId: 'a1' })
     await web.runWorker()
 
-    const webhook = await web.webhook({
-      athlete_id: icu.icu.athleteId,
-      activity_id: 'a1',
-      type: 'ACTIVITY_UPDATED',
-    })
+    const webhook = await web.webhook(anEnvelope(anAnalyzedActivity(icu.icu.athleteId, 'a1')))
 
     expect(webhook.status).toBe(202)
   })
@@ -384,11 +376,7 @@ describe('webhook authentication (S2)', () => {
     await web.post(`/sessions/${sourceId}/sync`, { activityId: 'a1' })
     await web.runWorker()
 
-    const response = await web.webhook({
-      athlete_id: icu.icu.athleteId,
-      activity_id: 'a1',
-      type: 'ACTIVITY_UPDATED',
-    })
+    const response = await web.webhook(anEnvelope(anAnalyzedActivity(icu.icu.athleteId, 'a1')))
 
     expect(response.status).toBe(202)
 
@@ -396,12 +384,8 @@ describe('webhook authentication (S2)', () => {
     expect(jobs.rows).toHaveLength(1)
   })
 
-  it('returns 404 for a wrong secret and writes an audit row', async () => {
-    const response = await web.webhookWithWrongSecret({
-      athlete_id: 'athlete-1',
-      activity_id: 'a1',
-      type: 'ACTIVITY_UPDATED',
-    })
+  it('returns 404 for a wrong secret in the URL and writes an audit row', async () => {
+    const response = await web.webhookWithWrongSecret(anEnvelope(anAnalyzedActivity('athlete-1', 'a1')))
 
     expect(response.status).toBe(404)
 
@@ -413,14 +397,49 @@ describe('webhook authentication (S2)', () => {
   })
 
   it('returns the same 202 for unmatched and matched events', async () => {
-    const unmatched = await web.webhook({
-      athlete_id: 'nobody',
-      activity_id: 'a999',
-      type: 'ACTIVITY_UPDATED',
-    })
+    const unmatched = await web.webhook(anEnvelope(anAnalyzedActivity('nobody', 'a999')))
 
     expect(unmatched.status).toBe(202)
     expect(await unmatched.text()).toBe('{"accepted":true}')
+  })
+
+  it('queues a verification for every analysed activity in one envelope', async () => {
+    await web.signInAndConnect('athlete@example.com')
+    icu.icu.givenActivity({ id: 'a1', start_date_local: '2026-08-29T10:10:00' }, oneHzStreams(1200))
+    icu.icu.givenActivity({ id: 'a2', start_date_local: '2026-08-30T09:25:00' }, oneHzStreams(1200))
+    await web.upload('/sessions/import', csvFixture('flying-30m-semicolon.csv'))
+    await web.upload('/sessions/import', csvFixture('two-sessions.csv'))
+    const sourceIdOn = async (day: string) =>
+      (await web.database.query<{ source_id: string }>(
+        `select source_id from sprint_sessions where started_at::date = '${day}' order by started_at limit 1`,
+      )).rows[0]?.source_id ?? ''
+    await web.post(`/sessions/${await sourceIdOn('2026-08-29')}/sync`, { activityId: 'a1' })
+    await web.post(`/sessions/${await sourceIdOn('2026-08-30')}/sync`, { activityId: 'a2' })
+    await web.runWorker()
+    await web.runWorker()
+
+    const response = await web.webhook(
+      anEnvelope(anAnalyzedActivity(icu.icu.athleteId, 'a1'), anAnalyzedActivity(icu.icu.athleteId, 'a2')),
+    )
+
+    expect(response.status).toBe(202)
+    const jobs = await web.database.query("select 1 from jobs where kind = 'verify-session'")
+    expect(jobs.rows).toHaveLength(2)
+  })
+
+  it('queues nothing and records the rejection when the envelope carries the wrong secret', async () => {
+    const response = await web.webhook({
+      secret: 'not-the-secret',
+      events: [anAnalyzedActivity('athlete-1', 'a1')],
+    })
+
+    expect(response.status).toBe(404)
+    const jobs = await web.database.query("select 1 from jobs where kind = 'verify-session'")
+    expect(jobs.rows).toEqual([])
+    const { rows } = await web.database.query<{ detail: { reason: string } }>(
+      "select detail from audit_log where action = 'webhook rejected'",
+    )
+    expect(rows).toEqual([{ detail: { reason: 'bad secret' } }])
   })
 
   it('coalesces repeated events for the same activity within the dedup window', async () => {
@@ -431,15 +450,11 @@ describe('webhook authentication (S2)', () => {
     await web.post(`/sessions/${sourceId}/sync`, { activityId: 'a1' })
     await web.runWorker()
 
-    const event = {
-      athlete_id: icu.icu.athleteId,
-      activity_id: 'a1',
-      type: 'ACTIVITY_UPDATED',
-    }
+    const envelope = anEnvelope(anAnalyzedActivity(icu.icu.athleteId, 'a1'))
 
-    await web.webhook(event)
-    await web.webhook(event)
-    await web.webhook(event)
+    await web.webhook(envelope)
+    await web.webhook(envelope)
+    await web.webhook(envelope)
 
     const jobs = await web.database.query("select 1 from jobs where kind = 'verify-session'")
     expect(jobs.rows).toHaveLength(1)
@@ -764,3 +779,18 @@ describe('CSRF route coverage', () => {
     expect(enforced.length).toBeGreaterThanOrEqual(4)
   })
 })
+
+/** intervals.icu's webhook body: the app's secret, then every event it is reporting. */
+function anEnvelope(...events: readonly unknown[]) {
+  return { secret: 'test-webhook-secret', events }
+}
+
+/** An activity intervals.icu has finished analysing, which is when its intervals can be read back. */
+function anAnalyzedActivity(athleteId: string, activityId: string) {
+  return {
+    athlete_id: athleteId,
+    type: 'ACTIVITY_ANALYZED',
+    timestamp: '2026-08-29T12:00:00.000+00:00',
+    activity: { id: activityId, start_date_local: '2026-08-29T10:10:00', type: 'Run' },
+  }
+}
