@@ -6,6 +6,12 @@ import { IntervalsIcuError } from '~/icu/intervals-icu-client'
 
 import { FakeIntervalsIcu } from './fake-intervals-icu'
 
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, content-type, accept',
+  'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+}
+
 const ACTIVITY_FIELDS = new Set(['name', 'description', 'external_id', 'type'])
 
 /**
@@ -17,6 +23,7 @@ export class FakeIntervalsIcuServer {
   private readonly customFieldNames = new Map<string, { code: string; name: string; type: string }>()
   private tokensIssued = 0
   private accessWithdrawn = false
+  private answersBrowsers = false
   /** How many times an app asked to be disconnected through `DELETE /api/v1/disconnect-app`. */
   appsDisconnected = 0
 
@@ -41,9 +48,18 @@ export class FakeIntervalsIcuServer {
   }
 
   async stop(): Promise<void> {
+    this.server.closeAllConnections()
     await new Promise<void>((resolve, reject) => {
       this.server.close((error) => (error ? reject(error) : resolve()))
     })
+  }
+
+  /**
+   * Answers cross-origin requests from a page on another origin, as the GitHub Pages app needs.
+   * Off by default, so the server-side suites go on proving nothing depends on it.
+   */
+  answerBrowsers(): void {
+    this.answersBrowsers = true
   }
 
   /** The athlete removes the app from their intervals.icu settings: every token stops working. */
@@ -70,6 +86,10 @@ export class FakeIntervalsIcuServer {
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     try {
       const url = new URL(request.url ?? '/', this.baseUrl)
+      if (this.answersBrowsers) {
+        for (const [name, value] of Object.entries(CORS)) response.setHeader(name, value)
+        if (request.method === 'OPTIONS') return send(response, 204, null)
+      }
       if (url.pathname === '/api/oauth/token') return send(response, 200, this.issueTokens())
       if (!request.headers.authorization) return send(response, 401, { error: 'no credentials' })
       if (this.accessWithdrawn && request.headers.authorization.startsWith('Bearer ')) {
@@ -240,6 +260,12 @@ async function readBody(request: IncomingMessage): Promise<Buffer> {
 }
 
 function send(response: ServerResponse, status: number, body: unknown): void {
+  if (status === 204) {
+    response.writeHead(status)
+    response.end()
+    return
+  }
+
   response.writeHead(status, { 'content-type': 'application/json' })
   response.end(JSON.stringify(body ?? {}))
 }

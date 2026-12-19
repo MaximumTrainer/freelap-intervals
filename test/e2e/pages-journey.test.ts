@@ -1,0 +1,188 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { Browser, Page } from 'playwright'
+
+import { FakeIntervalsIcuServer } from '../support/fake-intervals-icu-server'
+import { FakeMyFreelapServer } from '../support/fake-myfreelap-server'
+import { csvFixture } from '../support/fixtures'
+import { aFreshPage, aHeadlessBrowser, aPagesSite } from '../support/pages-site'
+import type { PagesSite } from '../support/pages-site'
+import { aSprintRecording } from '../support/streams'
+
+/**
+ * The hosted app, built exactly as `npm run build:pages` builds it, served as static files and
+ * driven in a real headless Chromium. Nothing of ours runs on a server: the page talks straight
+ * to a fake intervals.icu and a fake MyFreelap, over real sockets, in their own wire shapes.
+ */
+describe('syncing from the GitHub Pages app, in a browser, with nothing of ours on a server', () => {
+  let icu: FakeIntervalsIcuServer
+  let myfreelap: FakeMyFreelapServer
+  let site: PagesSite
+  let browser: Browser
+  let page: Page
+  let consoleErrors: string[]
+
+  beforeAll(async () => {
+    browser = await aHeadlessBrowser()
+  })
+
+  afterAll(async () => {
+    await browser.close()
+  })
+
+  beforeEach(async () => {
+    icu = await FakeIntervalsIcuServer.start()
+    myfreelap = await FakeMyFreelapServer.start({ workouts: csvFixture('myfreelap-api-history.json') })
+    site = await aPagesSite({ icu, myfreelap })
+    page = await aFreshPage(browser)
+    consoleErrors = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text())
+    })
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
+    await page.clock.setFixedTime(new Date('2026-12-19T12:00:00Z'))
+  })
+
+  afterEach(async () => {
+    await page.context().close()
+    await site.stop()
+    await myfreelap.stop()
+    await icu.stop()
+  })
+
+  const linkIntervalsIcu = async (): Promise<void> => {
+    await page.fill('#icu-athlete-id', icu.icu.athleteId)
+    await page.fill('#icu-api-key', 'athletes-own-api-key')
+    await page.click('#link-icu')
+    await page.waitForSelector('#icu-status:has-text("Linked")')
+  }
+
+  const linkMyFreelap = async (): Promise<void> => {
+    await page.click('#link-myfreelap')
+    await page.waitForSelector('#myfreelap-status:has-text("Linked")')
+  }
+
+  const workoutRows = async (): Promise<string[]> =>
+    page.$$eval('#workouts tbody tr', (rows) => rows.map((row) => (row.textContent ?? '').replace(/\s+/g, ' ').trim()))
+
+  const selectThisMorning = async (): Promise<void> => {
+    for (const name of ['Workout - 19/12/2026', 'Workout - 19/12/2026 n2', 'Workout - 19/12/2026 n3']) {
+      await page.check(`#workouts tr[data-name="${name}"] input[type=checkbox]`)
+    }
+  }
+
+  it('loads with no console errors and nothing linked', async () => {
+    await page.goto(site.appUrl)
+
+    expect(await page.textContent('#icu-status')).toContain('Not linked')
+    expect(await page.textContent('#myfreelap-status')).toContain('Not linked')
+    expect(consoleErrors).toEqual([])
+  })
+
+  it('links both accounts and lists the athlete\'s recent workouts with their dates and rep counts', async () => {
+    await page.goto(site.appUrl)
+
+    await linkIntervalsIcu()
+    await linkMyFreelap()
+    await page.click('#fetch-workouts')
+    await page.waitForSelector('#workouts tbody tr')
+
+    expect(await page.textContent('#icu-status')).toContain('Linked to intervals.icu as Test Athlete')
+    expect(await workoutRows()).toEqual(expect.arrayContaining([
+      '2026-12-19 10:55 Workout - 19/12/2026 n3 · 60m 5 reps',
+      '2026-12-19 10:28 Workout - 19/12/2026 n2 · 60m 2 reps',
+      '2026-12-19 10:14 Workout - 19/12/2026 · 30m 5 reps',
+    ]))
+    expect(myfreelap.authorizedWithPkce).toBe(true)
+    expect(consoleErrors).toEqual([])
+  })
+
+  it('plans, syncs three workouts onto one recording, verifies them and takes them off again', async () => {
+    const morning = icu.icu.givenActivity(aTrackMorning(), itsRecording())
+    await page.goto(site.appUrl)
+    await linkIntervalsIcu()
+    await linkMyFreelap()
+    await page.click('#fetch-workouts')
+    await page.waitForSelector('#workouts tbody tr')
+
+    await selectThisMorning()
+    await page.click('#plan')
+    await page.waitForSelector('#plan-result .recommendation')
+
+    const plan = await page.textContent('#plan-result')
+    expect(plan).toContain(`Recommended: attach to ${morning.id}`)
+    expect(plan).toMatch(new RegExp(`${morning.id} {2}2026-12-19T09:37:07 {2}Speed Endurance .* score \\d+`))
+    expect(await page.$$eval('#plan-result .placement li', (items) => items.length)).toBe(12)
+
+    await page.click('#sync')
+    await page.waitForSelector('#sync-result:has-text("Verification")')
+
+    expect(await page.textContent('#sync-result')).toContain(`Wrote 12 reps from 3 sessions to activity ${morning.id}`)
+    expect(await page.textContent('#sync-result')).toContain('Verification: pass')
+    expect(icu.icu.intervalsOf(morning.id)).toHaveLength(12)
+
+    await page.click('#unsync')
+    await page.waitForSelector('#sync-result:has-text("Removed")')
+
+    expect(await page.textContent('#sync-result')).toContain(
+      `Removed 12 Freelap intervals and the Freelap block from activity ${morning.id}`,
+    )
+    expect(icu.icu.intervalsOf(morning.id)).toEqual([])
+    expect(icu.icu.activity(morning.id).description).toBe('Warmup, block starts, flying 20s, 5×60m.')
+    expect(consoleErrors).toEqual([])
+  })
+
+  it('reads a saved MyFreelap workouts file dropped on the page, without a MyFreelap sign-in', async () => {
+    await page.goto(site.appUrl)
+    await linkIntervalsIcu()
+
+    await page.setInputFiles('#workouts-file', {
+      name: 'myfreelap-workouts.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(csvFixture('myfreelap-api-history.json')),
+    })
+    await page.waitForSelector('#workouts tbody tr')
+
+    expect(await workoutRows()).toHaveLength(12)
+    expect(await page.textContent('#myfreelap-status')).toContain('Not linked')
+  })
+
+  it('forgets every token, key and session when the athlete asks it to', async () => {
+    await page.goto(site.appUrl)
+    await linkIntervalsIcu()
+    await linkMyFreelap()
+    await page.click('#fetch-workouts')
+    await page.waitForSelector('#workouts tbody tr')
+
+    await page.click('#forget-me')
+    await page.waitForSelector('#icu-status:has-text("Not linked")')
+
+    expect(await page.evaluate(async () => ({
+      databases: (await indexedDB.databases()).map((database) => database.name),
+      local: localStorage.length,
+      session: sessionStorage.length,
+      cookies: document.cookie,
+    }))).toEqual({ databases: [], local: 0, session: 0, cookies: '' })
+    await page.reload()
+    expect(await page.textContent('#icu-status')).toContain('Not linked')
+    expect(await workoutRows()).toEqual([])
+  })
+})
+
+/** The watch recording of the morning of 19/12, as `test/acceptance/many-to-one-sync.test.ts` has it. */
+const aTrackMorning = () => ({
+  start_date_local: '2026-12-19T09:37:07',
+  type: 'Run',
+  name: 'Speed Endurance — 5×60m @ 90–95%',
+  moving_time: 1920,
+  description: 'Warmup, block starts, flying 20s, 5×60m.',
+})
+
+const itsRecording = () =>
+  aSprintRecording({
+    durationS: 5100,
+    sprints: [
+      ...[952, 1210, 1473, 1722, 1969, 2216].map((atS) => ({ atS, lastingS: 6 })),
+      ...[2462, 2756, 3022].map((atS) => ({ atS, lastingS: 10 })),
+      ...[3349, 3554, 3929, 4306, 4679].map((atS) => ({ atS, lastingS: 9 })),
+    ],
+  })
