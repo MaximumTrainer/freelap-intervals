@@ -48,6 +48,13 @@ describe('the GitHub Pages bundle, which anyone can download', () => {
     expect((await readdir(outDir)).sort()).toEqual(expect.arrayContaining(['app', 'index.html', 'site.css']))
     expect((await readdir(join(outDir, 'app'))).sort()).toEqual(['app.css', 'app.js', 'index.html'])
   })
+
+  it('links the app to the privacy policy written for it, which says what is processed and what is kept', async () => {
+    await buildPages({ outDir, config: pagesConfigFromEnvironment({}) })
+    const app = await readFile(join(outDir, 'app', 'index.html'), 'utf8')
+
+    expect(app).toContain('href="https://github.com/MaximumTrainer/freelap-intervals/blob/main/privacy-policy.md"')
+  })
 })
 
 async function everyFileIn(directory: string): Promise<string> {

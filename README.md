@@ -7,7 +7,7 @@ intervals, summary custom fields and a human-readable rep table — then reads t
 reports every way it differs from what was intended.
 
 All six phases of [the design](freelap-intervals-icu-integration-design.md) are built: foundations,
-ingestion, match & write, verify & re-sync, and hardening. 718 tests, no Docker needed to run them.
+ingestion, match & write, verify & re-sync, and hardening. 719 tests, no Docker needed to run them.
 
 ## Quick start
 
@@ -16,6 +16,7 @@ server of ours in between. Sign in with intervals.icu (or paste your athlete id 
 from MyFreelap or drop the workouts file MyFreelap's web app downloads, tick the workouts, check the
 plan and sync. The page runs the same matching, writing and verifying code as the CLI, in your
 browser, and keeps your key and your workouts in that browser only; **Forget me** deletes them.
+[privacy-policy.md](privacy-policy.md) is its privacy policy.
 [GUIDE.md → The hosted app](GUIDE.md#the-hosted-app) walks through it.
 
 **Sign in with intervals.icu** needs this project's intervals.icu app registered as a public client
@@ -28,7 +29,7 @@ To work on the code:
 
 ```bash
 npm install
-npm run check                     # typecheck + 718 tests (Postgres runs in-process via PGlite)
+npm run check                     # typecheck + 719 tests (Postgres runs in-process via PGlite)
 
 cp .env.example .env              # then fill it in; see Configuration below
 npm run migrate                   # apply the SQL migrations
@@ -316,7 +317,8 @@ readiness probe: it checks database connectivity and that all migrations have be
   URI. Its client id goes in the `INTERVALS_ICU_PUBLIC_CLIENT_ID` repository variable; it is not a
   secret.
 - **The intervals.icu OAuth app** must be registered with intervals.icu (name, description,
-  website, logo, privacy policy, redirect URIs). [PRIVACY.md](PRIVACY.md) is the policy to publish.
+  website, logo, privacy policy, redirect URIs). [PRIVACY.md](PRIVACY.md) is the policy to publish for the server-run web app; the hosted app's public client
+  publishes [privacy-policy.md](privacy-policy.md), which the app's footer links to.
 - **A live check of OAuth and webhooks.** The endpoints were checked against the live API (see
   [docs/intervals-icu-api.md](docs/intervals-icu-api.md)), and the OAuth token response (no refresh
   tokens) and the webhook envelope now follow it, tested against the fake. Neither can be exercised
