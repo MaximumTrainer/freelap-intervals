@@ -49,6 +49,9 @@ intervals.icu sign-in or API key, your MyFreelap tokens, your workouts and the r
 synced where. A sign-in is handed back to intervals.icu first, so the app leaves your intervals.icu
 settings too. What was written to intervals.icu stays there.
 
+[privacy-policy.md](privacy-policy.md) is the hosted app's privacy policy: what the page processes,
+where it sends it, and what your browser keeps.
+
 
 ## Signing in
 

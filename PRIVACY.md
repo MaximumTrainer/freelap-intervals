@@ -7,7 +7,8 @@ own intervals.icu account. It exists to move your data from one place you contro
 
 ## The hosted app
 
-The app at maximumtrainer.github.io/freelap-intervals/app/ is a static page: there is no server of
+The app at maximumtrainer.github.io/freelap-intervals/app/ has a policy of its own,
+[privacy-policy.md](privacy-policy.md). In short, it is a static page: there is no server of
 ours behind it, and we receive nothing from it. Your intervals.icu sign-in (or the athlete id and
 API key you paste instead), your
 MyFreelap tokens, the workouts you import and the record of what was synced where are kept in your
