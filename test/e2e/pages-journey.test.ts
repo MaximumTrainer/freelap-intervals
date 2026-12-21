@@ -54,14 +54,6 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
     await page.waitForSelector('#icu-status:has-text("Linked")')
   }
 
-  const linkIntervalsIcuByApiKey = async (): Promise<void> => {
-    await page.click('#icu-api-key-form summary')
-    await page.fill('#icu-athlete-id', icu.icu.athleteId)
-    await page.fill('#icu-api-key', 'athletes-own-api-key')
-    await page.click('#link-icu')
-    await page.waitForSelector('#icu-status:has-text("Linked")')
-  }
-
   const linkMyFreelap = async (): Promise<void> => {
     await page.click('#link-myfreelap')
     await page.waitForSelector('#myfreelap-status:has-text("Linked")')
@@ -139,13 +131,14 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
     expect(consoleErrors).toEqual([])
   })
 
-  it('still links intervals.icu with the athlete\'s own API key, for whoever prefers it', async () => {
+  it('links intervals.icu only by signing in with intervals.icu, never by an API key', async () => {
     await page.goto(site.appUrl)
 
-    await linkIntervalsIcuByApiKey()
+    await linkIntervalsIcu()
 
     expect(await page.textContent('#icu-status')).toContain('Linked to intervals.icu as Test Athlete')
-    expect(icu.pkceExchanges).toBe(0)
+    expect(icu.pkceExchanges).toBe(1)
+    expect(await page.$$('#icu-api-key, #icu-athlete-id, #icu-api-key-form')).toEqual([])
   })
 
   it('reads a saved MyFreelap workouts file dropped on the page, without a MyFreelap sign-in', async () => {
