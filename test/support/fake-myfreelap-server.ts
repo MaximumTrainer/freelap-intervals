@@ -63,8 +63,8 @@ export class FakeMyFreelapServer {
    * token beside it is refused, as a token of the wrong kind would be.
    */
   async signInOnItsOwnPage(page: Page): Promise<void> {
-    const accessToken = `${jwtPart({ alg: 'RS256' })}.${jwtPart({ token_use: 'access', n: this.issued + 1 })}.c2lnbmF0dXJl`
     this.issued += 1
+    const accessToken = `${jwtPart({ alg: 'RS256' })}.${jwtPart({ token_use: 'access', n: this.issued })}.c2lnbmF0dXJl`
     this.accessTokens.add(accessToken)
     const idToken = `${jwtPart({ alg: 'RS256' })}.${jwtPart({ token_use: 'id' })}.c2lnbmF0dXJl`
 
@@ -78,7 +78,8 @@ export class FakeMyFreelapServer {
       const store = database.transaction('default.store', 'readwrite').objectStore('default.store')
       store.put('1', 'version')
       store.put(tokens.idToken, 'CognitoIdentityServiceProvider.client.athlete.idToken')
-      store.put(JSON.stringify({ accessToken: tokens.accessToken }), 'CognitoIdentityServiceProvider.client.athlete.session')
+      const session = JSON.stringify({ accessToken: tokens.accessToken })
+      store.put(session, 'CognitoIdentityServiceProvider.client.athlete.session')
       await new Promise((resolve) => { store.transaction.oncomplete = resolve })
     }, { accessToken, idToken })
   }

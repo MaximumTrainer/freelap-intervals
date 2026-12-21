@@ -29,11 +29,17 @@ sent only to intervals.icu and MyFreelap.
    API key. Until the app's registration with intervals.icu is done (#34), the button is replaced
    by a note, and the [CLI](#using-the-cli) is the way to sync with your own key. If this browser
    linked an API key before, the page asks you to sign in instead.
-2. **Bring in your workouts.** Either **Sign in to MyFreelap** and then **Fetch my workouts**, which
-   imports the last 90 days, or drop the `myfreelap-workouts.json` file described in [Getting your
-   workouts](#getting-your-workouts) on **Or drop a saved MyFreelap workouts file**. Until Freelap
-   issues a client for the hosted app (#46) the sign-in button is replaced by a note and the file is
-   the way in.
+2. **Bring in your workouts.** Until Freelap issues a client for the hosted app (#46), the easiest
+   way is the **Send to freelap-intervals** bookmark: drag it from the MyFreelap card to your
+   bookmarks bar once. Then sign in at [app.freelap.com](https://app.freelap.com/) as usual, open
+   your workouts, and click the bookmark. The hosted app opens in a new tab with your whole MyFreelap
+   history listed. The bookmark runs on MyFreelap's page and uses MyFreelap's own sign-in there; your
+   password and sign-in never reach the hosted app, only your workouts do. Link intervals.icu in the
+   hosted app first. If it says to sign in to MyFreelap, reload app.freelap.com, open your workouts,
+   and click again. You can also drop the `myfreelap-workouts.json` file described in [Getting your
+   workouts](#getting-your-workouts) on **Or drop a saved MyFreelap workouts file**. Once Freelap
+   issues a client, **Sign in to MyFreelap** and **Fetch my workouts** (the last 90 days) work from
+   the page itself.
 3. **Plan.** Tick the workouts timed during one watch recording and choose **Plan the selected
    workouts**. Each shows the candidate activities with their scores, the recommendation, in the
    same words as `npm run sync -- plan`, and where each rep would land on the recording.

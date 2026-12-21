@@ -7,13 +7,14 @@ intervals, summary custom fields and a human-readable rep table — then reads t
 reports every way it differs from what was intended.
 
 All six phases of [the design](freelap-intervals-icu-integration-design.md) are built: foundations,
-ingestion, match & write, verify & re-sync, and hardening. 719 tests, no Docker needed to run them.
+ingestion, match & write, verify & re-sync, and hardening. 726 tests, no Docker needed to run them.
 
 ## Quick start
 
 **The easiest way to sync is the hosted app: [https://maximumtrainer.github.io/freelap-intervals/app/](https://maximumtrainer.github.io/freelap-intervals/app/).** Nothing to install and no
-server of ours in between. Sign in with intervals.icu, then fetch your workouts
-from MyFreelap or drop the workouts file MyFreelap's web app downloads, tick the workouts, check the
+server of ours in between. Sign in with intervals.icu, then bring your workouts
+over from MyFreelap's own page with the **Send to freelap-intervals** bookmark (or drop the workouts
+file MyFreelap's web app downloads), tick the workouts, check the
 plan and sync. The page runs the same matching, writing and verifying code as the CLI, in your
 browser, and keeps your sign-in and your workouts in that browser only; **Forget me** deletes them.
 [privacy-policy.md](privacy-policy.md) is its privacy policy.
@@ -22,14 +23,14 @@ browser, and keeps your sign-in and your workouts in that browser only; **Forget
 **Sign in with intervals.icu** needs this project's intervals.icu app registered as a public client
 (#34): until its id is set as the `INTERVALS_ICU_PUBLIC_CLIENT_ID` repository variable, the page
 has no way to link intervals.icu; it takes no API key (use the CLI for that). Signing in to MyFreelap from the page waits on a client from
-Freelap (#46): until then the page offers the saved-file import alone. Both intervals.icu and MyFreelap's API answer the page's
+Freelap (#46): until then the bookmark passthrough and the saved file are the ways in. Both intervals.icu and MyFreelap's API answer the page's
 cross-origin calls, so no proxy is needed (checked from the Pages origin on 2026-12-19, #48).
 
 To work on the code:
 
 ```bash
 npm install
-npm run check                     # typecheck + 719 tests (Postgres runs in-process via PGlite)
+npm run check                     # typecheck + 726 tests (Postgres runs in-process via PGlite)
 
 cp .env.example .env              # then fill it in; see Configuration below
 npm run migrate                   # apply the SQL migrations
@@ -110,7 +111,7 @@ What lands on the activity:
 | Jobs | [src/jobs/](src/jobs/) | Postgres queue (`skip locked`), per-athlete round-robin worker, scheduler for recurring jobs, nightly MyFreelap canary against a dedicated test account |
 | Web | [src/web/](src/web/) | Server-rendered UI and JSON endpoints: connect, import, review with offset slider, sync, verify, audit, webhooks |
 | CLI | [src/cli/](src/cli/) | The API-key path, with no database |
-| Hosted app | [src/browser/](src/browser/), [scripts/build-pages.ts](scripts/build-pages.ts) | The GitHub Pages app: the same use cases in the athlete's browser, with IndexedDB storage, PKCE sign-in to MyFreelap and a browser SHA-256 standing in for `node:crypto` |
+| Hosted app | [src/browser/](src/browser/), [scripts/build-pages.ts](scripts/build-pages.ts) | The GitHub Pages app: the same use cases in the athlete's browser, with IndexedDB storage, PKCE sign-in to MyFreelap, a bookmarklet passthrough from MyFreelap's own page and a browser SHA-256 standing in for `node:crypto` |
 
 The canonical model is [SprintSession](src/domain/sprint-session.ts), exactly as in the design doc.
 Both ingestion adapters produce the same one for the same session — that equality is
@@ -276,6 +277,17 @@ CI runs `npm run check` on every push and pull request (Node 20 and 22). It must
    token is kept in that browser's IndexedDB only, sent to intervals.icu alone, and **Forget me**
    hands it back to intervals.icu and deletes it. MyFreelap signs in the same way once Freelap
    issues a client (#46).
+11. **Until Freelap issues a client, MyFreelap workouts arrive by passthrough from MyFreelap's own
+   page, not by a password, a pasted token or a proxy (#46).** The athlete drags a bookmarklet from
+   the hosted app to their bookmarks bar and clicks it on app.freelap.com while signed in. It runs
+   on MyFreelap's page, finds the sign-in MyFreelap's web app keeps there by trying each
+   token-shaped value against `/v1/workouts` (so it does not depend on the sign-in library's key
+   names), reads the workouts, opens the hosted app and hands over only the workouts with
+   `postMessage`. The app accepts them only from MyFreelap's origin and the tab that opened it
+   ([myfreelap-passthrough.ts](src/browser/myfreelap-passthrough.ts)). No credential reaches the
+   hosted app, nothing runs unless the athlete clicks, and the token is used only by MyFreelap's own
+   page for MyFreelap's own API. A password exchange would put the athlete's MyFreelap password in
+   our page, and a pasted token expires and opens the whole account.
 
 ## Deployment
 
@@ -308,7 +320,9 @@ readiness probe: it checks database connectivity and that all migrations have be
 
 - **A live MyFreelap connection.** MyFreelap's real API is captured in
   [docs/myfreelap-api.md](docs/myfreelap-api.md); the CLI reads its data and the hosted app's
-  `MyFreelapApiSource` fetches it. Signing in needs an OAuth client from Freelap (#46): its id and
+  `MyFreelapApiSource` fetches it. The bookmarklet passthrough (decision 11) was tested against a
+  fake MyFreelap page only: where app.freelap.com keeps its sign-in was probed signed out
+  (2026-12-21), and the first real run is the athlete's. Signing in needs an OAuth client from Freelap (#46): its id and
   sign-in page go into the Pages build as the repository variables `FREELAP_CLIENT_ID` and
   `FREELAP_AUTHORIZE_URL`. The server-side web app's adapter predates the capture, does not match
   it, and stays off (`FREELAP_WEB_ADAPTER`).

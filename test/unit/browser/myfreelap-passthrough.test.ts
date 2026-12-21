@@ -26,8 +26,8 @@ describe('workouts handed over by the bookmarklet on MyFreelap\'s own page', () 
 
   it('ignores a message that does not carry workouts as text', () => {
     expect(workoutsPassedThrough(aMessage({ data: { type: 'something-else' } }), from)).toBeNull()
-    expect(workoutsPassedThrough(aMessage({ data: { type: 'freelap-intervals/myfreelap-workouts', workouts: 7 } }), from))
-      .toBeNull()
+    const notText = aMessage({ data: { type: 'freelap-intervals/myfreelap-workouts', workouts: 7 } })
+    expect(workoutsPassedThrough(notText, from)).toBeNull()
   })
 })
 

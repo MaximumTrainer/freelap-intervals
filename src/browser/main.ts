@@ -16,4 +16,7 @@ void new SyncPage({
   navigate: (url) => window.location.assign(url),
   replaceAddress: (url) => window.history.replaceState(null, '', url),
   now,
+  window,
+  // window.opener is typed `any`; it is a window or nothing, and only postMessage is used.
+  opener: window.opener as Window | null,
 }).start()

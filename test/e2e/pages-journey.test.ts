@@ -141,7 +141,7 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
     expect(await page.$$('#icu-api-key, #icu-athlete-id, #icu-api-key-form')).toEqual([])
   })
 
-  it('brings the workouts in from MyFreelap\'s own page, signed in there, without a MyFreelap sign-in here', async () => {
+  it('brings the workouts in from MyFreelap\'s own page, signed in there, with no MyFreelap sign-in here', async () => {
     await page.goto(site.appUrl)
     await linkIntervalsIcu()
     const bookmarklet = await page.getAttribute('#myfreelap-passthrough', 'href') ?? ''
