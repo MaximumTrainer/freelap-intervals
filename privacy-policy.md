@@ -16,9 +16,9 @@ and is covered by [PRIVACY.md](PRIVACY.md).
 
 Everything happens in your browser tab, when you ask for it:
 
-1. **You link intervals.icu**, either by signing in with intervals.icu or by pasting your athlete id
-   and API key. Signing in asks for one scope only, `ACTIVITY:WRITE`,
-   which lets the page read and update your activities.
+1. **You link intervals.icu** by signing in with intervals.icu. The page never asks for your API
+   key. Signing in asks for one scope only, `ACTIVITY:WRITE`, which lets the page read and update
+   your activities.
 2. **You bring in your workouts**, by fetching them from MyFreelap or by choosing the workouts file
    MyFreelap's web app downloads. The file is read by the page itself; it is not uploaded anywhere.
 3. **The page plans the sync**: it reads your intervals.icu activities to find the recording each
@@ -30,7 +30,7 @@ The page sends your data to exactly two places, over TLS, and only when you act:
 
 | Sent to | What | Why |
 |---|---|---|
-| intervals.icu | Your key or sign-in token, and the intervals, fields and description block the sync writes | To read your activities and write your workouts to them |
+| intervals.icu | Your sign-in token, and the intervals, fields and description block the sync writes | To read your activities and write your workouts to them |
 | MyFreelap (`api.prod.freelap.com`) | Your MyFreelap sign-in token | To fetch your own workouts, only if you sign in to MyFreelap from the page |
 
 Nothing runs in the background. The page never fetches or writes while you are not using it.
@@ -43,7 +43,7 @@ from the page reaches a server we run.
 So that you don't have to link your accounts and re-import your workouts on every visit, **your own
 browser** keeps, in its local storage (IndexedDB) on your device:
 
-- your intervals.icu link: your athlete id and name, and your API key or sign-in token;
+- your intervals.icu link: your athlete id and name, and your sign-in token;
 - your MyFreelap sign-in tokens, if you signed in to MyFreelap;
 - the workouts you imported (times, splits, distances, timestamps);
 - a record of which workout was synced to which intervals.icu activity, so a re-sync updates rather

@@ -52,7 +52,7 @@ describe('the accounts an athlete has linked, kept only in their own browser', (
     expect(await reopened.myFreelap()).toEqual(someMyFreelapTokens)
   })
 
-  it('asks for a sign-in where this browser still holds an API key from before signing in was the only way', async () => {
+  it('asks for a sign-in where this browser holds an API key from before signing in was the only way', async () => {
     const { database, links } = await aBrowser()
     await database.put('links', anApiKeyLinkedBeforeSignInWasTheOnlyWay, 'intervals.icu')
 

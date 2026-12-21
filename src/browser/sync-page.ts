@@ -44,10 +44,6 @@ export class SyncPage {
   }
 
   private listen(): void {
-    this.on('#icu-form', 'submit', (event) => {
-      event.preventDefault()
-      return this.linkIntervalsIcu()
-    })
     this.on('#sign-in-icu', 'click', () => this.beginIntervalsIcuSignIn())
     this.on('#link-myfreelap', 'click', () => this.beginMyFreelapSignIn())
     this.on('#fetch-workouts', 'click', () => this.fetchWorkouts())
@@ -56,24 +52,6 @@ export class SyncPage {
     this.on('#sync', 'click', () => this.syncPlanned())
     this.on('#unsync', 'click', () => this.unsyncWritten())
     this.on('#forget-me', 'click', () => this.forgetMe())
-  }
-
-  /** The fallback until the public app is registered (#34): the athlete's own API key, checked first. */
-  private async linkIntervalsIcu(): Promise<void> {
-    const athleteId = this.input('#icu-athlete-id').value.trim()
-    const keyInput = this.input('#icu-api-key')
-    const apiKey = keyInput.value.trim()
-    const athlete = await this.options.runtime.intervalsIcuWith({ kind: 'apiKey', key: apiKey }).athlete(athleteId)
-
-    await (await this.options.runtime.links()).linkIntervalsIcu({
-      kind: 'apiKey',
-      athleteId: athlete.id,
-      apiKey,
-      athleteName: athlete.name,
-    })
-    keyInput.value = ''
-    await this.showLinks()
-    await this.showWorkouts()
   }
 
   private async beginIntervalsIcuSignIn(): Promise<void> {
@@ -210,7 +188,6 @@ export class SyncPage {
 
     this.element('#sign-in-icu').hidden = !canSignInToIcu
     this.element('#icu-sign-in-unavailable').hidden = canSignInToIcu
-    ;(this.element('#icu-api-key-form') as HTMLDetailsElement).open = !canSignInToIcu
     this.showStatus('#icu-status', icu ? `Linked to intervals.icu as ${icu.athleteName || icu.athleteId}` : null)
     this.showStatus('#myfreelap-status', myfreelap ? 'Linked to MyFreelap' : null)
     this.element('#link-myfreelap').hidden = !canSignIn

@@ -9,9 +9,8 @@ own intervals.icu account. It exists to move your data from one place you contro
 
 The app at maximumtrainer.github.io/freelap-intervals/app/ has a policy of its own,
 [privacy-policy.md](privacy-policy.md). In short, it is a static page: there is no server of
-ours behind it, and we receive nothing from it. Your intervals.icu sign-in (or the athlete id and
-API key you paste instead), your
-MyFreelap tokens, the workouts you import and the record of what was synced where are kept in your
+ours behind it, and we receive nothing from it. Your intervals.icu sign-in (the page takes no API
+key), your MyFreelap tokens, the workouts you import and the record of what was synced where are kept in your
 browser's own storage (IndexedDB) and sent only to intervals.icu and MyFreelap, over TLS, when you
 act. They never go into the page's address or a log. Signing in with intervals.icu asks for the
 same single scope as below, `ACTIVITY:WRITE`. **Forget me** deletes all of it
