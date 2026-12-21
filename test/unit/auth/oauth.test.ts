@@ -29,7 +29,7 @@ describe('OAuthClient', () => {
       client_id: 'freelap-sync',
       redirect_uri: 'https://sync.example/oauth/callback',
       response_type: 'code',
-      scope: 'ACTIVITY:READ,ACTIVITY:WRITE',
+      scope: 'ACTIVITY:WRITE',
       state: 'state-123',
     })
   })

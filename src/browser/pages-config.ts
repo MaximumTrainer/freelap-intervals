@@ -8,7 +8,7 @@ export interface PagesConfig {
     readonly baseUrl: string
     readonly authorizeUrl: string
     readonly tokenUrl: string
-    /** An intervals.icu app flagged public; null until it is registered (#34), leaving the API key. */
+    /** An intervals.icu app flagged public; null until it is registered (#34), leaving no way to link. */
     readonly clientId: string | null
   }
   readonly myfreelap: {

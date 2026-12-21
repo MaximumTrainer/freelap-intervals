@@ -7,8 +7,7 @@
 .status { font-weight: 500; color: var(--c-text-secondary); }
 .status.linked { color: var(--c-green); }
 
-.link-form { display: grid; gap: 0.6rem; margin-top: 0.8rem; }
-.link-form label, .toolbar label { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--c-text-secondary); }
+.toolbar label { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--c-text-secondary); }
 .toolbar label { display: inline-grid; }
 
 input, select {
@@ -25,7 +24,6 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 }
 
 .hint { font-size: 0.82rem; color: var(--c-text-secondary); }
-details summary { cursor: pointer; font-size: 0.85rem; color: var(--c-text-secondary); }
 
 .action {
   font: inherit;

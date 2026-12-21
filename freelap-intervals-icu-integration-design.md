@@ -106,7 +106,7 @@ Rep {
 1. Register the app with intervals.icu (redirect URIs; `http://localhost/` is allowed for dev).
 2. Authorize URL: `https://intervals.icu/oauth/authorize` with `client_id`, `redirect_uri`, `response_type=code`, `scope`, `state` (CSRF).
 3. Token exchange at the intervals.icu OAuth token endpoint (`grant_type=authorization_code`, then `refresh_token`). Store `access_token`, `refresh_token`, `expires_at`, `athlete_id`, granted `scope`.
-4. **Scopes:** `ACTIVITY:READ ACTIVITY:WRITE` minimum. Add `CALENDAR:READ` only if matching against planned workouts is added later. Request the minimum.
+4. **Scopes:** `ACTIVITY:WRITE` minimum (it implies read; asking for both areas is refused as a duplicate scope). Add `CALENDAR:READ` only if matching against planned workouts is added later. Request the minimum.
 5. Refresh proactively (e.g. 5 min before expiry); on 401, refresh once then surface "reconnect" to the user.
 6. Dev/test path: personal API key via HTTP Basic, username `API_KEY`, password the key, against the same endpoints (confirmed against the live API; see `docs/intervals-icu-api.md`).
 

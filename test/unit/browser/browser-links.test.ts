@@ -8,17 +8,17 @@ import { IndexedDbSessionRepository } from '~/browser/indexed-db-storage'
 import { aSession } from '../../support/builders'
 
 const anIntervalsIcuLink = {
-  kind: 'apiKey',
-  athleteId: 'i1234',
-  apiKey: 'athletes-own-api-key',
-  athleteName: 'Test Athlete',
-} as const
-const anIntervalsIcuSignIn = {
   kind: 'oauth',
   athleteId: 'i1234',
   accessToken: 'access-1',
   athleteName: 'Test Athlete',
 } as const
+const anApiKeyLinkedBeforeSignInWasTheOnlyWay = {
+  kind: 'apiKey',
+  athleteId: 'i1234',
+  apiKey: 'athletes-own-api-key',
+  athleteName: 'Test Athlete',
+}
 const someMyFreelapTokens = {
   accessToken: 'access-1',
   refreshToken: 'refresh-1',
@@ -52,13 +52,11 @@ describe('the accounts an athlete has linked, kept only in their own browser', (
     expect(await reopened.myFreelap()).toEqual(someMyFreelapTokens)
   })
 
-  it('remembers an intervals.icu sign-in by its token, in place of a key', async () => {
-    const { links } = await aBrowser()
-    await links.linkIntervalsIcu(anIntervalsIcuLink)
+  it('asks for a sign-in where this browser holds an API key from before signing in was the only way', async () => {
+    const { database, links } = await aBrowser()
+    await database.put('links', anApiKeyLinkedBeforeSignInWasTheOnlyWay, 'intervals.icu')
 
-    await links.linkIntervalsIcu(anIntervalsIcuSignIn)
-
-    expect(await links.intervalsIcu()).toEqual(anIntervalsIcuSignIn)
+    expect(await links.intervalsIcu()).toBeNull()
   })
 
   it('hands back a sign-in in flight once, so a replayed redirect cannot use it again', async () => {

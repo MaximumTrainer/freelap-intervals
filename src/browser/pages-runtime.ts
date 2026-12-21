@@ -58,9 +58,7 @@ export class PagesRuntime {
     if (!link) return null
 
     const database = await this.openDatabase()
-    const icu = this.intervalsIcuWith(link.kind === 'oauth'
-      ? { kind: 'oauth', accessToken: link.accessToken }
-      : { kind: 'apiKey', key: link.apiKey })
+    const icu = this.intervalsIcuWith({ kind: 'oauth', accessToken: link.accessToken })
     const app = new SyncApplication({
       icu,
       ledger: new IndexedDbSyncLedger(database),

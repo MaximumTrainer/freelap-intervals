@@ -4,12 +4,15 @@ import type { PendingSignIn } from '~/auth/pkce'
 import type { BrowserDatabase } from './browser-database'
 
 /**
- * How this browser acts for the athlete on intervals.icu: the token their own sign-in gave, or the
- * API key they pasted in, which stays as the way in until the public app is registered (#34).
+ * How this browser acts for the athlete on intervals.icu: the token their own sign-in gave. Signing
+ * in is the only way in; the page takes no API key.
  */
-export type IntervalsIcuLink =
-  | { readonly kind: 'oauth'; readonly athleteId: string; readonly accessToken: string; readonly athleteName: string }
-  | { readonly kind: 'apiKey'; readonly athleteId: string; readonly apiKey: string; readonly athleteName: string }
+export interface IntervalsIcuLink {
+  readonly kind: 'oauth'
+  readonly athleteId: string
+  readonly accessToken: string
+  readonly athleteName: string
+}
 
 /** A sign-in in flight, and which service it was started with, since both send the athlete back here. */
 export interface PendingProviderSignIn extends PendingSignIn {
@@ -28,8 +31,11 @@ const PENDING_SIGN_IN = 'myfreelap-sign-in'
 export class BrowserLinks {
   constructor(private readonly database: BrowserDatabase) {}
 
+  /** An API key linked before signing in became the only way counts as nothing linked, so they sign in. */
   async intervalsIcu(): Promise<IntervalsIcuLink | null> {
-    return this.database.get<IntervalsIcuLink>('links', INTERVALS_ICU)
+    const link = await this.database.get<{ readonly kind: string }>('links', INTERVALS_ICU)
+
+    return isSignIn(link) ? link : null
   }
 
   async linkIntervalsIcu(link: IntervalsIcuLink): Promise<void> {
@@ -59,4 +65,8 @@ export class BrowserLinks {
   async forgetEverything(): Promise<void> {
     await this.database.deleteEverything()
   }
+}
+
+function isSignIn(link: { readonly kind: string } | null): link is IntervalsIcuLink {
+  return link?.kind === 'oauth'
 }
