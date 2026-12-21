@@ -17,7 +17,8 @@ and is covered by [PRIVACY.md](PRIVACY.md).
 Everything happens in your browser tab, when you ask for it:
 
 1. **You link intervals.icu**, either by signing in with intervals.icu or by pasting your athlete id
-   and API key. Signing in asks for two scopes only: `ACTIVITY:READ` and `ACTIVITY:WRITE`.
+   and API key. Signing in asks for one scope only, `ACTIVITY:WRITE`,
+   which lets the page read and update your activities.
 2. **You bring in your workouts**, by fetching them from MyFreelap or by choosing the workouts file
    MyFreelap's web app downloads. The file is read by the page itself; it is not uploaded anywhere.
 3. **The page plans the sync**: it reads your intervals.icu activities to find the recording each

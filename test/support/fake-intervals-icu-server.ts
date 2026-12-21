@@ -76,6 +76,11 @@ export class FakeIntervalsIcuServer {
    * remembers the PKCE challenge a public client sent so the exchange can be held to it.
    */
   private authorize(url: URL, response: ServerResponse): void {
+    const areas = (url.searchParams.get('scope') ?? '').split(',').map((scope) => scope.split(':')[0]?.toLowerCase())
+    const repeated = areas.find((area, index) => areas.indexOf(area) !== index)
+    // intervals.icu takes one level per area (WRITE implies READ) and refuses a repeat by name.
+    if (repeated) return send(response, 400, { error: `duplicate scope ${repeated}` })
+
     const back = new URL(url.searchParams.get('redirect_uri') ?? '')
     const code = `code-${this.challenges.size + 1}`
     this.challenges.set(code, url.searchParams.get('code_challenge') ?? '')
@@ -117,7 +122,7 @@ export class FakeIntervalsIcuServer {
     return {
       token_type: 'Bearer',
       access_token: `access-${this.tokensIssued}`,
-      scope: 'ACTIVITY:READ,ACTIVITY:WRITE',
+      scope: 'ACTIVITY:WRITE',
       athlete: { id: this.icu.athleteId, name: 'Test Athlete' },
     }
   }

@@ -14,7 +14,7 @@ API key you paste instead), your
 MyFreelap tokens, the workouts you import and the record of what was synced where are kept in your
 browser's own storage (IndexedDB) and sent only to intervals.icu and MyFreelap, over TLS, when you
 act. They never go into the page's address or a log. Signing in with intervals.icu asks for the
-same two scopes as below, `ACTIVITY:READ` and `ACTIVITY:WRITE`. **Forget me** deletes all of it
+same single scope as below, `ACTIVITY:WRITE`. **Forget me** deletes all of it
 from that browser at once, and first hands a sign-in back to intervals.icu. The page loads its web fonts from Google Fonts, as the website does.
 
 The rest of this policy is about the server-run web app, for whoever operates one.
@@ -44,8 +44,9 @@ tracking scripts are served.
 
 ## What we ask intervals.icu for
 
-Only two OAuth scopes: `ACTIVITY:READ`, to find the activity your session belongs to, and
-`ACTIVITY:WRITE`, to add intervals, summary fields and a description block to it. We do not ask for
+One OAuth scope only: `ACTIVITY:WRITE`, to find the activity your session belongs to and to add
+intervals, summary fields and a description block to it. intervals.icu treats writing an area as
+including reading it, and refuses a request that names the same area twice. We do not ask for
 access to your calendar, wellness, or anything else. The exact scopes are shown before you connect.
 
 ## MyFreelap

@@ -29,6 +29,7 @@ Sources, checked on 2026-12-19:
 | R9 | Pagination | `GET /api/v1/athlete/{id}/activities` takes `oldest` (required), `newest` and `limit`, and returns newest first. There is no page token, so a range returns everything in it unless `limit` is set. | spec |
 | R10 | Calls from a browser | The API answers cross-origin calls from a page on another origin, `Authorization` header and multipart upload included: from `https://maximumtrainer.github.io` on 2026-12-19, `GET /api/v1/athlete/0` and `POST …/activities` with a made-up key, a made-up bearer token, and `POST /api/oauth/token` with a made-up client came back as readable answers (`401`, `500`, `401`, and `404 Client and/or secret not found`), where a host that does not allow it (github.com) failed the fetch outright. The hosted app (#48) needs no proxy. | live |
 | R11 | Public clients | An app flagged public on its management page may leave out the client secret if it uses PKCE: S256 only, a 43 to 128 character verifier, the challenge sent to `/oauth/authorize` and the verifier to the token endpoint. A public client must register its exact redirect URIs. The hosted app signs in this way (`src/auth/intervals-icu-sign-in.ts`). Apply for an app at `intervals.icu/oauth/apply`. | forum |
+| R12 | Scopes | `scope` takes one `AREA:LEVEL` per area, comma-separated, and `WRITE` implies `READ`. Naming an area twice, as `ACTIVITY:READ,ACTIVITY:WRITE` did, is refused on the authorize page with "duplicate scope activity". The apps ask for `ACTIVITY:WRITE` alone. | live |
 
 ## Wrong assumptions found
 
@@ -41,6 +42,9 @@ Sources, checked on 2026-12-19:
 - **Webhook shape** (R5). The route expected one flat event with `activity_id` and made-up types.
   Fixed under #44: it reads the `events` envelope, acts on `ACTIVITY_ANALYZED` and
   `ACTIVITY_UPLOADED`, and checks the body's `secret` in constant time. The live check waits on #34.
+- **Asking for read and write** (R12). Both apps asked for `ACTIVITY:READ,ACTIVITY:WRITE`, which
+  the first live sign-in refused as "duplicate scope activity". They now ask for `ACTIVITY:WRITE`,
+  and the fake intervals.icu refuses a repeated area the same way.
 - **Interval ownership by tag** (#13). There is no field to carry a tag, so ownership stays by name.
   README decision 9 now records this.
 

@@ -28,8 +28,12 @@ export class IntervalsIcuSignInError extends Error {
   }
 }
 
-/** The least this integration can work with: read activities, write intervals and fields. */
-const SCOPES = 'ACTIVITY:READ,ACTIVITY:WRITE'
+/**
+ * The least this integration can work with: read activities, write intervals and fields. intervals.icu
+ * takes one level per area, WRITE implying READ, and refuses `ACTIVITY:READ,ACTIVITY:WRITE` as a
+ * duplicate scope.
+ */
+const SCOPES = 'ACTIVITY:WRITE'
 
 /**
  * intervals.icu's own sign-in, from a page that can hold no secret. intervals.icu accepts a public

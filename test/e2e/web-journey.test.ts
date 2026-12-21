@@ -32,7 +32,7 @@ describe('the athlete journey through the web app', () => {
     const authorize = await web.get('/connect/intervals-icu', { redirect: 'manual' })
     const authorizeUrl = new URL(authorize.headers.get('location') ?? '')
     expect(authorizeUrl.pathname).toBe('/oauth/authorize')
-    expect(authorizeUrl.searchParams.get('scope')).toBe('ACTIVITY:READ,ACTIVITY:WRITE')
+    expect(authorizeUrl.searchParams.get('scope')).toBe('ACTIVITY:WRITE')
 
     const callback = await web.get(
       `/oauth/callback?code=auth-code&state=${authorizeUrl.searchParams.get('state')}`,

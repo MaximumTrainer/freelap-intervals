@@ -63,10 +63,8 @@ A **Sign out** button appears in the top-right of every page once you are signed
 ## Connecting intervals.icu
 
 From the dashboard, click **Connect intervals.icu**. You will be redirected to intervals.icu to
-approve two permissions:
-
-- **ACTIVITY:READ** — to find the activity your session belongs to
-- **ACTIVITY:WRITE** — to add intervals, summary fields, and a description block
+approve one permission, **ACTIVITY:WRITE**: to find the activity your session belongs to (writing
+an area includes reading it) and to add intervals, summary fields, and a description block.
 
 After you approve, the app stores your tokens securely (encrypted at rest) and redirects you back to
 the dashboard. You can disconnect at any time.

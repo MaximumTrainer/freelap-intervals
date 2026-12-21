@@ -31,8 +31,12 @@ export class ReconnectRequiredError extends Error {
 const DEFAULT_AUTHORIZE_URL = 'https://intervals.icu/oauth/authorize'
 const DEFAULT_TOKEN_URL = 'https://intervals.icu/api/oauth/token'
 const DEFAULT_REVOKE_URL = 'https://intervals.icu/api/v1/disconnect-app'
-/** The least this integration can work with: read activities, write intervals and fields. */
-const DEFAULT_SCOPES = ['ACTIVITY:READ', 'ACTIVITY:WRITE']
+/**
+ * The least this integration can work with: read activities, write intervals and fields. intervals.icu
+ * takes one level per area, WRITE implying READ, and refuses `ACTIVITY:READ,ACTIVITY:WRITE` as a
+ * duplicate scope.
+ */
+const DEFAULT_SCOPES = ['ACTIVITY:WRITE']
 const UNRECOVERABLE = new Set(['invalid_grant', 'invalid_client', 'unauthorized_client', 'access_denied'])
 
 /**

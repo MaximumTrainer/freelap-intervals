@@ -7,7 +7,7 @@ import { IntervalsIcuSignIn, IntervalsIcuSignInError } from '~/auth/intervals-ic
 const aTokenEndpoint = (answer: unknown = {
   token_type: 'Bearer',
   access_token: 'access-1',
-  scope: 'ACTIVITY:READ,ACTIVITY:WRITE',
+  scope: 'ACTIVITY:WRITE',
   athlete: { id: 'i1234', name: 'Test Athlete' },
 }, status = 200) => {
   const posted: Array<{ url: string; form: Record<string, string> }> = []
@@ -32,7 +32,7 @@ const aSignIn = (fetch: typeof globalThis.fetch = aTokenEndpoint().fetch) =>
   })
 
 describe('signing in to intervals.icu from the athlete\'s browser, as a public client with PKCE', () => {
-  it('asks for reading and writing activities, and nothing more, with an S256 challenge', async () => {
+  it('asks for writing activities, which implies reading them, and nothing more, with an S256 challenge', async () => {
     const { url, pending } = await aSignIn().begin()
 
     const sent = new URL(url)
@@ -41,7 +41,7 @@ describe('signing in to intervals.icu from the athlete\'s browser, as a public c
       response_type: 'code',
       client_id: 'pages-icu-client',
       redirect_uri: 'https://maximumtrainer.github.io/freelap-intervals/app/',
-      scope: 'ACTIVITY:READ,ACTIVITY:WRITE',
+      scope: 'ACTIVITY:WRITE',
       state: pending.state,
       code_challenge: createHash('sha256').update(pending.verifier).digest('base64url'),
       code_challenge_method: 'S256',
