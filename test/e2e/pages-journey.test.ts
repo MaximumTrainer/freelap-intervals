@@ -51,12 +51,12 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
 
   const linkIntervalsIcu = async (): Promise<void> => {
     await page.click('#sign-in-icu')
-    await page.waitForSelector('#icu-status:has-text("Linked")')
+    await page.waitForSelector('#icu-status:has-text("Linked to intervals.icu")')
   }
 
   const linkMyFreelap = async (): Promise<void> => {
     await page.click('#link-myfreelap')
-    await page.waitForSelector('#myfreelap-status:has-text("Linked")')
+    await page.waitForSelector('#myfreelap-status:has-text("Linked to MyFreelap")')
   }
 
   const workoutRows = async (): Promise<string[]> =>
