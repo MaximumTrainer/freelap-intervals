@@ -1,6 +1,7 @@
 import type { SyncPlan } from '~/app/sync-application'
 import type { SprintSession } from '~/domain/sprint-session'
 
+import { PAGE_READY, workoutsPassedThrough } from './myfreelap-passthrough'
 import { choiceFrom, planCard, syncCard, targetOptions, unsyncCard, workoutRows } from './page-views'
 import type { PagesRuntime } from './pages-runtime'
 
@@ -14,6 +15,10 @@ export interface SyncPageOptions {
   /** Takes the code and state back out of the address bar once they have been used. */
   readonly replaceAddress: (url: string) => void
   readonly now: () => Date
+  /** The window this page runs in: where the bookmarklet's handover arrives. */
+  readonly window: Pick<Window, 'addEventListener'>
+  /** The MyFreelap tab that opened this page with the bookmarklet, if one did. */
+  readonly opener: Pick<Window, 'postMessage'> | null
 }
 
 /** How far back "Fetch my workouts" looks: a training block, not a whole history. */
@@ -36,6 +41,7 @@ export class SyncPage {
 
   async start(): Promise<void> {
     this.listen()
+    this.listenForMyFreelapsPage()
     await this.attempt(async () => {
       await this.finishSignIn()
       await this.showLinks()
@@ -52,6 +58,27 @@ export class SyncPage {
     this.on('#sync', 'click', () => this.syncPlanned())
     this.on('#unsync', 'click', () => this.unsyncWritten())
     this.on('#forget-me', 'click', () => this.forgetMe())
+  }
+
+  /**
+   * Takes the workouts the bookmarklet hands over from MyFreelap's own page, and tells that page
+   * this one is listening. Anything from another origin or another window is ignored.
+   */
+  private listenForMyFreelapsPage(): void {
+    const { opener, runtime } = this.options
+    if (!opener) return
+
+    const from = { freelapOrigin: runtime.myFreelapAppOrigin(), opener }
+    this.options.window.addEventListener('message', (event) => {
+      const workouts = workoutsPassedThrough(event, from)
+      if (workouts !== null) void this.attempt(() => this.importHandedOver(workouts))
+    })
+    opener.postMessage({ type: PAGE_READY }, from.freelapOrigin)
+  }
+
+  private async importHandedOver(workouts: string): Promise<void> {
+    await (await this.requireIntervalsIcu()).app.importMyFreelapWorkouts(workouts)
+    await this.showWorkouts()
   }
 
   private async beginIntervalsIcuSignIn(): Promise<void> {
@@ -192,6 +219,7 @@ export class SyncPage {
     this.showStatus('#myfreelap-status', myfreelap ? 'Linked to MyFreelap' : null)
     this.element('#link-myfreelap').hidden = !canSignIn
     this.element('#myfreelap-unavailable').hidden = canSignIn
+    this.element('#myfreelap-passthrough').setAttribute('href', this.options.runtime.myFreelapPassthrough())
     this.setEnabled(['#workouts-file'], icu !== null)
     this.setEnabled(['#fetch-workouts'], icu !== null && myfreelap !== null)
   }

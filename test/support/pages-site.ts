@@ -52,6 +52,7 @@ export async function aPagesSite(servers: PagesSiteServers): Promise<PagesSite> 
       },
       myfreelap: {
         apiBaseUrl: servers.myfreelap.baseUrl,
+        appOrigin: servers.myfreelap.baseUrl,
         authorizeUrl: `${servers.myfreelap.baseUrl}/oauth2/authorize`,
         tokenUrl: `${servers.myfreelap.baseUrl}/oauth2/token`,
         clientId: TEST_FREELAP_CLIENT_ID,

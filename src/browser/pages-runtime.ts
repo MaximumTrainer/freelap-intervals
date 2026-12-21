@@ -12,6 +12,7 @@ import { BrowserDatabase } from './browser-database'
 import { BrowserLinks } from './browser-links'
 import type { IntervalsIcuLink } from './browser-links'
 import { IndexedDbSessionRepository, IndexedDbSyncLedger } from './indexed-db-storage'
+import { passthroughBookmarklet } from './myfreelap-passthrough'
 import type { PagesConfig } from './pages-config'
 
 export interface PagesRuntimeOptions {
@@ -96,6 +97,18 @@ export class PagesRuntime {
       redirectUri: this.options.redirectUri,
       now: this.options.now,
     })
+  }
+
+  /** The bookmarklet that brings workouts in from MyFreelap's own page, pointed back at this one. */
+  myFreelapPassthrough(): string {
+    return passthroughBookmarklet({
+      appUrl: this.options.redirectUri,
+      apiBaseUrl: this.options.config.myfreelap.apiBaseUrl,
+    })
+  }
+
+  myFreelapAppOrigin(): string {
+    return this.options.config.myfreelap.appOrigin
   }
 
   async myFreelapSource(timezone: string): Promise<MyFreelapApiSource> {

@@ -24,6 +24,7 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 }
 
 .hint { font-size: 0.82rem; color: var(--c-text-secondary); }
+.bookmarklet { font-weight: 600; padding: 0.1rem 0.4rem; border: 1px dashed var(--c-border); border-radius: 4px; cursor: grab; }
 
 .action {
   font: inherit;

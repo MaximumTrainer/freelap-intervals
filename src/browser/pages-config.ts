@@ -13,6 +13,8 @@ export interface PagesConfig {
   }
   readonly myfreelap: {
     readonly apiBaseUrl: string
+    /** MyFreelap's own web app: the only page this one takes workouts from by passthrough. */
+    readonly appOrigin: string
     readonly tokenUrl: string
     /** Null until Freelap issues a client (#46): the page then offers the saved-file import alone. */
     readonly authorizeUrl: string | null
@@ -29,6 +31,7 @@ export const DEFAULT_PAGES_CONFIG: PagesConfig = {
   },
   myfreelap: {
     apiBaseUrl: 'https://api.prod.freelap.com',
+    appOrigin: 'https://app.freelap.com',
     tokenUrl: 'https://api.prod.freelap.com/oauth2/token',
     authorizeUrl: null,
     clientId: null,

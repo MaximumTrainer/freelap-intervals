@@ -13,7 +13,10 @@ ours behind it, and we receive nothing from it. Your intervals.icu sign-in (the 
 key), your MyFreelap tokens, the workouts you import and the record of what was synced where are kept in your
 browser's own storage (IndexedDB) and sent only to intervals.icu and MyFreelap, over TLS, when you
 act. They never go into the page's address or a log. Signing in with intervals.icu asks for the
-same single scope as below, `ACTIVITY:WRITE`. **Forget me** deletes all of it
+same single scope as below, `ACTIVITY:WRITE`. The **Send to freelap-intervals** bookmark runs on
+MyFreelap's own page, uses the sign-in MyFreelap keeps there to read your workouts from MyFreelap,
+and hands only the workouts to the hosted app; your MyFreelap password and sign-in stay on
+MyFreelap's page. **Forget me** deletes all of it
 from that browser at once, and first hands a sign-in back to intervals.icu. The page loads its web fonts from Google Fonts, as the website does.
 
 The rest of this policy is about the server-run web app, for whoever operates one.

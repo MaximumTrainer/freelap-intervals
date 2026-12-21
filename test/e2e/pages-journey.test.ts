@@ -141,6 +141,44 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
     expect(await page.$$('#icu-api-key, #icu-athlete-id, #icu-api-key-form')).toEqual([])
   })
 
+  it('brings the workouts in from MyFreelap\'s own page, signed in there, with no MyFreelap sign-in here', async () => {
+    await page.goto(site.appUrl)
+    await linkIntervalsIcu()
+    const bookmarklet = await page.getAttribute('#myfreelap-passthrough', 'href') ?? ''
+    const freelapsOwnPage = await page.context().newPage()
+    await freelapsOwnPage.goto(myfreelap.appUrl)
+    await myfreelap.signInOnItsOwnPage(freelapsOwnPage)
+
+    const [app] = await Promise.all([
+      page.context().waitForEvent('page'),
+      freelapsOwnPage.evaluate(decodeURIComponent(bookmarklet.replace(/^javascript:/, ''))),
+    ])
+    await app.waitForSelector('#workouts tbody tr')
+
+    expect(await app.$$eval('#workouts tbody tr', (rows) => rows.length)).toBe(12)
+    expect(await app.textContent('#myfreelap-status')).toContain('Not linked')
+    expect(myfreelap.workoutRequests).toEqual(['?modifiedSince=1970-01-01T00%3A00%3A00.000Z'])
+    expect(myfreelap.authorizedWithPkce).toBe(false)
+  })
+
+  it('takes workouts only from MyFreelap\'s own page, not from any other page that opened it', async () => {
+    const strangersPage = await page.context().newPage()
+    await strangersPage.goto(site.siteUrl)
+
+    const [app] = await Promise.all([
+      page.context().waitForEvent('page'),
+      strangersPage.evaluate(`(() => {
+        const app = window.open(${JSON.stringify(site.appUrl)})
+        addEventListener('message', () => app.postMessage(
+          { type: 'freelap-intervals/myfreelap-workouts', workouts: '{"created":[],"updated":[],"all":[]}' }, '*'))
+      })()`),
+    ])
+    await app.waitForLoadState('load')
+
+    expect(await app.$$('#workouts tbody tr')).toEqual([])
+    expect(await app.isHidden('#message')).toBe(true)
+  })
+
   it('reads a saved MyFreelap workouts file dropped on the page, without a MyFreelap sign-in', async () => {
     await page.goto(site.appUrl)
     await linkIntervalsIcu()

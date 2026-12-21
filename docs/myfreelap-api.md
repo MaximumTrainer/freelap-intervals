@@ -75,6 +75,22 @@ token and `POST /oauth2/token` both came back as readable answers (`401` and `40
 values), where a host that does not allow cross-origin calls failed the fetch outright. The hosted
 app (#48) calls MyFreelap straight from the athlete's browser, with no proxy.
 
+## Passthrough from MyFreelap's own page
+
+Until Freelap issues a client, the hosted app takes workouts from a bookmarklet the athlete clicks
+on app.freelap.com (`src/browser/myfreelap-passthrough.ts`, README decision 11). It runs on
+MyFreelap's page: it collects every token-shaped value in that page's local storage, session storage
+and IndexedDB, asks `GET /v1/workouts?modifiedSince=1970-01-01T00:00:00.000Z` with each until one is
+accepted, opens the hosted app and hands it only the response body, by `postMessage` to the app's
+origin. The app accepts it only from `https://app.freelap.com` and the tab that opened it.
+
+Probed on 2026-12-21, signed out: app.freelap.com is a Flutter web app. Its sign-in library is
+Amplify's Cognito plugin, which keeps its store in the IndexedDB database
+`com.amplify.awsCognitoAuthPlugin` (only a `version` key while signed out); `freelap_db` holds the
+app's own SQLite blocks. Where the tokens go once signed in, and which of them (access or id) the
+API accepts, was not seen: trying every token-shaped value is what keeps the bookmarklet from
+depending on it. The first signed-in run is the real test.
+
 ## What still stands in the way of a live adapter
 
 - **Sign-in.** The app signs in through OAuth with PKCE in the athlete's browser, and so does the

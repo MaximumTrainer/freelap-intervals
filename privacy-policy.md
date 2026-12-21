@@ -19,8 +19,12 @@ Everything happens in your browser tab, when you ask for it:
 1. **You link intervals.icu** by signing in with intervals.icu. The page never asks for your API
    key. Signing in asks for one scope only, `ACTIVITY:WRITE`, which lets the page read and update
    your activities.
-2. **You bring in your workouts**, by fetching them from MyFreelap or by choosing the workouts file
-   MyFreelap's web app downloads. The file is read by the page itself; it is not uploaded anywhere.
+2. **You bring in your workouts**: with the **Send to freelap-intervals** bookmark, clicked on
+   MyFreelap's own page while you are signed in there; by fetching them from MyFreelap; or by
+   choosing the workouts file MyFreelap's web app downloads. The bookmark runs on MyFreelap's page,
+   in your browser: it uses the sign-in MyFreelap keeps there to read your workouts from MyFreelap,
+   then hands only the workouts to this page. Your MyFreelap password and sign-in never reach this
+   page. The file is read by the page itself; it is not uploaded anywhere.
 3. **The page plans the sync**: it reads your intervals.icu activities to find the recording each
    workout belongs to, and works out the intervals, summary fields and rep table to write.
 4. **You sync**: the page writes to the activity you chose, then reads it back and tells you of
@@ -31,7 +35,7 @@ The page sends your data to exactly two places, over TLS, and only when you act:
 | Sent to | What | Why |
 |---|---|---|
 | intervals.icu | Your sign-in token, and the intervals, fields and description block the sync writes | To read your activities and write your workouts to them |
-| MyFreelap (`api.prod.freelap.com`) | Your MyFreelap sign-in token | To fetch your own workouts, only if you sign in to MyFreelap from the page |
+| MyFreelap (`api.prod.freelap.com`) | Your MyFreelap sign-in token | To fetch your own workouts, only if you sign in to MyFreelap from the page. With the bookmark, it is MyFreelap's own page that sends its sign-in to MyFreelap, not this one |
 
 Nothing runs in the background. The page never fetches or writes while you are not using it.
 
