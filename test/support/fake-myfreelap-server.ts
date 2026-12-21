@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 
+import type { Page } from 'playwright'
+
 export interface FakeMyFreelapServerOptions {
   /** The body `GET /v1/workouts` answers with: a captured payload, as the app receives it. */
   readonly workouts: string
@@ -50,6 +52,37 @@ export class FakeMyFreelapServer {
     })
   }
 
+  /** MyFreelap's own web app, which a bookmarklet runs on: the stand-in for app.freelap.com. */
+  get appUrl(): string {
+    return `${this.baseUrl}/`
+  }
+
+  /**
+   * Signs the athlete in on the app's own page the way its sign-in library leaves things: tokens
+   * in an IndexedDB store, under keys of its own. Only the access token opens the API; the id
+   * token beside it is refused, as a token of the wrong kind would be.
+   */
+  async signInOnItsOwnPage(page: Page): Promise<void> {
+    const accessToken = `${jwtPart({ alg: 'RS256' })}.${jwtPart({ token_use: 'access', n: this.issued + 1 })}.c2lnbmF0dXJl`
+    this.issued += 1
+    this.accessTokens.add(accessToken)
+    const idToken = `${jwtPart({ alg: 'RS256' })}.${jwtPart({ token_use: 'id' })}.c2lnbmF0dXJl`
+
+    await page.evaluate(async (tokens) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('com.amplify.awsCognitoAuthPlugin')
+        request.onupgradeneeded = () => request.result.createObjectStore('default.store')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB would not open'))
+      })
+      const store = database.transaction('default.store', 'readwrite').objectStore('default.store')
+      store.put('1', 'version')
+      store.put(tokens.idToken, 'CognitoIdentityServiceProvider.client.athlete.idToken')
+      store.put(JSON.stringify({ accessToken: tokens.accessToken }), 'CognitoIdentityServiceProvider.client.athlete.session')
+      await new Promise((resolve) => { store.transaction.oncomplete = resolve })
+    }, { accessToken, idToken })
+  }
+
   /** Every token issued so far stops working, the way an expired access token would. */
   expireAccessTokens(): void {
     this.accessTokens.clear()
@@ -63,6 +96,7 @@ export class FakeMyFreelapServer {
       return this.token(new URLSearchParams(await readBody(request)), response)
     }
     if (url.pathname === '/v1/workouts' && request.method === 'GET') return this.workouts(request, url, response)
+    if (url.pathname === '/' && request.method === 'GET') return page(response)
 
     send(response, 404, { error: 'not found' })
   }
@@ -132,6 +166,15 @@ const CORS = {
 
 function s256(verifier: string): string {
   return createHash('sha256').update(verifier).digest('base64url')
+}
+
+function jwtPart(claims: object): string {
+  return Buffer.from(JSON.stringify(claims)).toString('base64url')
+}
+
+function page(response: ServerResponse): void {
+  response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+  response.end('<!doctype html><title>MyFreelap</title><p>Signed in.</p>')
 }
 
 function preflight(response: ServerResponse): void {
