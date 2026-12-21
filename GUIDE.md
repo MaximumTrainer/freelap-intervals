@@ -10,10 +10,48 @@ everything landed correctly.
 Your existing activity data is never overwritten. The app writes into a fenced area it owns and
 leaves your warmups, cool-downs, and notes untouched.
 
-**Which way to use it today.** The [CLI](#using-the-cli) works against a real intervals.icu account
-with your personal API key, and reads MyFreelap's own workout data. Use it. The web app below runs
+**Which way to use it today.** Use [the hosted app](#the-hosted-app) at
+[https://maximumtrainer.github.io/freelap-intervals/app/](https://maximumtrainer.github.io/freelap-intervals/app/): nothing to install, and it works against a real intervals.icu
+account: sign in with intervals.icu, or use your personal API key. The [CLI](#using-the-cli) is the alternative, with the same
+results, for anyone who would rather run it themselves. The server-run web app further down runs
 end to end against test doubles, but it cannot yet connect a real intervals.icu account (its OAuth
 app is not registered, #34, and the token flow needs #43). Nor can it fetch from MyFreelap (#46).
+
+## The hosted app
+
+Open [https://maximumtrainer.github.io/freelap-intervals/app/](https://maximumtrainer.github.io/freelap-intervals/app/). The page runs entirely in your browser: there is no
+server of ours, and your key, your tokens and your workouts are kept in this browser's storage and
+sent only to intervals.icu and MyFreelap.
+
+1. **Link intervals.icu.** Choose **Sign in with intervals.icu** and approve the two permissions
+   intervals.icu asks for: reading your activities and writing to them. You come back to the page,
+   linked. Until the app's registration with intervals.icu is done (#34), that button is replaced by
+   a note and you use the key instead: open **Or use an API key**, then in intervals.icu open
+   **Settings**, scroll to **Developer Settings**, accept the API terms, and copy the **Athlete ID**
+   (it starts with `i`) and the **API Key** into the page. **Link intervals.icu** checks them
+   against intervals.icu and shows the athlete name.
+2. **Bring in your workouts.** Either **Sign in to MyFreelap** and then **Fetch my workouts**, which
+   imports the last 90 days, or drop the `myfreelap-workouts.json` file described in [Getting your
+   workouts](#getting-your-workouts) on **Or drop a saved MyFreelap workouts file**. Until Freelap
+   issues a client for the hosted app (#46) the sign-in button is replaced by a note and the file is
+   the way in.
+3. **Plan.** Tick the workouts timed during one watch recording and choose **Plan the selected
+   workouts**. Each shows the candidate activities with their scores, the recommendation, in the
+   same words as `npm run sync -- plan`, and where each rep would land on the recording.
+4. **Sync.** Pick the activity under **Write to** (or **A new activity** for a single workout) and
+   choose **Sync**. The page writes, reads the activity back and shows `Verification: pass` or the
+   differences found. Several workouts go onto one activity together, as with the CLI.
+5. **Take it back off.** **Take it back off** removes the Freelap intervals and block from that
+   activity and leaves your own intervals and notes as they were.
+
+**Forget me**, at the foot of the page, deletes everything the page keeps in this browser: your
+intervals.icu sign-in or API key, your MyFreelap tokens, your workouts and the record of what was
+synced where. A sign-in is handed back to intervals.icu first, so the app leaves your intervals.icu
+settings too. What was written to intervals.icu stays there.
+
+[privacy-policy.md](privacy-policy.md) is the hosted app's privacy policy: what the page processes,
+where it sends it, and what your browser keeps.
+
 
 ## Signing in
 

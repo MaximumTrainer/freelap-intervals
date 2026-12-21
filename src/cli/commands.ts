@@ -1,8 +1,8 @@
+import { describeCandidate, describeChoice, plural } from '~/app/describe'
 import type { SyncApplication } from '~/app/sync-application'
 import { formatSeconds } from '~/domain/duration'
 import type { SprintSession } from '~/domain/sprint-session'
 import type { SyncChoice } from '~/domain/sync-choice'
-import type { ActivityCandidate } from '~/match/matcher'
 import type { VerificationReport } from '~/verify/verifier'
 
 export interface CliDependencies {
@@ -237,21 +237,7 @@ function describeSession(session: SprintSession): string {
   ].join('  ')
 }
 
-function describeCandidate(candidate: ActivityCandidate): string {
-  const { activity } = candidate
-
-  return `${activity.id}  ${activity.start_date_local}  ${activity.name}  score ${candidate.score} (${candidate.reasons.join(', ')})`
-}
-
-function describeChoice(choice: SyncChoice): string {
-  return choice.mode === 'attach' ? `attach to ${choice.activityId}` : 'create a new activity'
-}
-
 function required<T>(value: T | undefined, what: string): T {
   if (value === undefined) throw new Error(`Expected ${what}`)
   return value
-}
-
-function plural(count: number, word: string): string {
-  return count === 1 ? word : `${word}s`
 }

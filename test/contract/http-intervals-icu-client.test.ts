@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { HttpIntervalsIcuClient } from '~/icu/http-intervals-icu-client'
 import { IntervalsIcuError } from '~/icu/intervals-icu-client'
@@ -30,6 +30,22 @@ describe('authentication', () => {
     await client.athlete('i1')
 
     expect(http.lastRequest().headers.authorization).toBe('Bearer token-123')
+  })
+})
+
+describe('running in a browser, where fetch must be called on its own', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('calls the platform fetch unbound, as a browser insists, when it is given none', async () => {
+    vi.stubGlobal('fetch', function (this: unknown): Promise<Response> {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation')
+      return Promise.resolve(Response.json({ id: 'i1', name: 'Dan', timezone: 'UTC' }))
+    })
+    const client = new HttpIntervalsIcuClient({ credentials: { kind: 'apiKey', key: 'secret-key' } })
+
+    expect(await client.athlete('i1')).toEqual({ id: 'i1', name: 'Dan', timezone: 'UTC' })
   })
 })
 

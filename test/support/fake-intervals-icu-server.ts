@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 
@@ -5,6 +6,12 @@ import type { ActivityPatch, CustomFieldValues, IcuActivity, IcuInterval } from 
 import { IntervalsIcuError } from '~/icu/intervals-icu-client'
 
 import { FakeIntervalsIcu } from './fake-intervals-icu'
+
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, content-type, accept',
+  'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+}
 
 const ACTIVITY_FIELDS = new Set(['name', 'description', 'external_id', 'type'])
 
@@ -17,6 +24,10 @@ export class FakeIntervalsIcuServer {
   private readonly customFieldNames = new Map<string, { code: string; name: string; type: string }>()
   private tokensIssued = 0
   private accessWithdrawn = false
+  private answersBrowsers = false
+  private readonly challenges = new Map<string, string>()
+  /** How many codes were exchanged by a public client proving its PKCE verifier, with no secret. */
+  pkceExchanges = 0
   /** How many times an app asked to be disconnected through `DELETE /api/v1/disconnect-app`. */
   appsDisconnected = 0
 
@@ -41,14 +52,58 @@ export class FakeIntervalsIcuServer {
   }
 
   async stop(): Promise<void> {
+    this.server.closeAllConnections()
     await new Promise<void>((resolve, reject) => {
       this.server.close((error) => (error ? reject(error) : resolve()))
     })
   }
 
+  /**
+   * Answers cross-origin requests from a page on another origin, as the GitHub Pages app needs.
+   * Off by default, so the server-side suites go on proving nothing depends on it.
+   */
+  answerBrowsers(): void {
+    this.answersBrowsers = true
+  }
+
   /** The athlete removes the app from their intervals.icu settings: every token stops working. */
   withdrawAccess(): void {
     this.accessWithdrawn = true
+  }
+
+  /**
+   * intervals.icu's sign-in page, approving at once: it sends the athlete back with a code, and
+   * remembers the PKCE challenge a public client sent so the exchange can be held to it.
+   */
+  private authorize(url: URL, response: ServerResponse): void {
+    const back = new URL(url.searchParams.get('redirect_uri') ?? '')
+    const code = `code-${this.challenges.size + 1}`
+    this.challenges.set(code, url.searchParams.get('code_challenge') ?? '')
+    back.searchParams.set('code', code)
+    back.searchParams.set('state', url.searchParams.get('state') ?? '')
+
+    response.writeHead(302, { location: back.toString() })
+    response.end()
+  }
+
+  /**
+   * A confidential client proves itself with its secret; a public client, with no secret, by the
+   * verifier behind the challenge it sent. Neither is refused, as intervals.icu refuses it.
+   */
+  private token(form: URLSearchParams, response: ServerResponse): void {
+    const verifier = form.get('code_verifier')
+    if (verifier !== null) {
+      const challenge = this.challenges.get(form.get('code') ?? '')
+      if (!challenge || createHash('sha256').update(verifier).digest('base64url') !== challenge) {
+        return send(response, 400, { error: 'invalid_grant' })
+      }
+      this.challenges.delete(form.get('code') ?? '')
+      this.pkceExchanges += 1
+      return send(response, 200, this.issueTokens())
+    }
+    if (!form.get('client_secret')) return send(response, 404, { error: 'Client and/or secret not found' })
+
+    send(response, 200, this.issueTokens())
   }
 
   /**
@@ -70,7 +125,14 @@ export class FakeIntervalsIcuServer {
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     try {
       const url = new URL(request.url ?? '/', this.baseUrl)
-      if (url.pathname === '/api/oauth/token') return send(response, 200, this.issueTokens())
+      if (this.answersBrowsers) {
+        for (const [name, value] of Object.entries(CORS)) response.setHeader(name, value)
+        if (request.method === 'OPTIONS') return send(response, 204, null)
+      }
+      if (url.pathname === '/oauth/authorize') return this.authorize(url, response)
+      if (url.pathname === '/api/oauth/token') {
+        return this.token(new URLSearchParams((await readBody(request)).toString()), response)
+      }
       if (!request.headers.authorization) return send(response, 401, { error: 'no credentials' })
       if (this.accessWithdrawn && request.headers.authorization.startsWith('Bearer ')) {
         return send(response, 401, { error: 'access withdrawn' })
@@ -124,7 +186,7 @@ export class FakeIntervalsIcuServer {
     }
 
     if (segments[2] === 'activities' && method === 'POST') {
-      const form = await new Response(body, { headers: { 'content-type': contentType } }).formData()
+      const form = await new Response(new Uint8Array(body), { headers: { 'content-type': contentType } }).formData()
       const file = form.get('file') as File
 
       return this.icu.uploadActivity(athleteId, {
@@ -240,6 +302,12 @@ async function readBody(request: IncomingMessage): Promise<Buffer> {
 }
 
 function send(response: ServerResponse, status: number, body: unknown): void {
+  if (status === 204) {
+    response.writeHead(status)
+    response.end()
+    return
+  }
+
   response.writeHead(status, { 'content-type': 'application/json' })
   response.end(JSON.stringify(body ?? {}))
 }

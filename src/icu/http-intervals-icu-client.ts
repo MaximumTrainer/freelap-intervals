@@ -76,7 +76,7 @@ export class HttpIntervalsIcuClient implements IntervalsIcuClient {
   constructor(options: HttpIntervalsIcuClientOptions) {
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '')
     this.credentials = asCredentialSource(options.credentials)
-    this.http = options.fetch ?? globalThis.fetch
+    this.http = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
     this.limiter = options.limiter ?? new NoopRateLimiter()
     this.limiterKeys = options.limiterKeys ?? []
     this.customFieldCodes = new Set(options.customFieldCodes ?? [])
@@ -152,7 +152,7 @@ export class HttpIntervalsIcuClient implements IntervalsIcuClient {
 
   async uploadActivity(athleteId: string, upload: ActivityUpload): Promise<IcuActivity> {
     const form = new FormData()
-    form.set('file', new File([upload.bytes], upload.filename, { type: 'application/octet-stream' }))
+    form.set('file', new File([new Uint8Array(upload.bytes)], upload.filename, { type: 'application/octet-stream' }))
     form.set('name', upload.name)
     if (upload.description !== undefined) form.set('description', upload.description)
     if (upload.externalId !== undefined) form.set('external_id', upload.externalId)

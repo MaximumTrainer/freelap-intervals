@@ -78,7 +78,7 @@ async function parseBody(
   const files = new Map<string, { filename: string; text: string }>()
 
   if (contentType.startsWith('multipart/form-data')) {
-    const form = await new Response(raw, { headers: { 'content-type': contentType } }).formData()
+    const form = await new Response(new Uint8Array(raw), { headers: { 'content-type': contentType } }).formData()
 
     for (const [name, value] of form.entries()) {
       if (typeof value === 'string') fields.set(name, value)

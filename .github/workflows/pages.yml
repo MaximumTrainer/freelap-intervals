@@ -1,9 +1,17 @@
 name: Deploy to GitHub Pages
 
+# The website and the sync app at /app/ are one static site, built by `npm run build:pages`.
+# A change to the app's code, not only to docs/, changes what is published.
 on:
   push:
     branches: [main]
-    paths: [docs/**]
+    paths:
+      - docs/**
+      - src/**
+      - scripts/build-pages.ts
+      - package.json
+      - package-lock.json
+      - .github/workflows/pages.yml
   workflow_dispatch:
 
 permissions:
@@ -23,9 +31,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # All public by design (a PKCE client has no secret). Unset, the page links intervals.icu by
+      # API key (#34) and offers the saved-workouts import instead of a MyFreelap sign-in (#46).
+      - run: npm run build:pages
+        env:
+          INTERVALS_ICU_PUBLIC_CLIENT_ID: ${{ vars.INTERVALS_ICU_PUBLIC_CLIENT_ID }}
+          FREELAP_CLIENT_ID: ${{ vars.FREELAP_CLIENT_ID }}
+          FREELAP_AUTHORIZE_URL: ${{ vars.FREELAP_AUTHORIZE_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: dist/pages
       - id: deployment
         uses: actions/deploy-pages@v4

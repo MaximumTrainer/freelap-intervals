@@ -7,13 +7,29 @@ intervals, summary custom fields and a human-readable rep table — then reads t
 reports every way it differs from what was intended.
 
 All six phases of [the design](freelap-intervals-icu-integration-design.md) are built: foundations,
-ingestion, match & write, verify & re-sync, and hardening. 657 tests, no Docker needed to run them.
+ingestion, match & write, verify & re-sync, and hardening. 719 tests, no Docker needed to run them.
 
 ## Quick start
 
+**The easiest way to sync is the hosted app: [https://maximumtrainer.github.io/freelap-intervals/app/](https://maximumtrainer.github.io/freelap-intervals/app/).** Nothing to install and no
+server of ours in between. Sign in with intervals.icu (or paste your athlete id and API key), then fetch your workouts
+from MyFreelap or drop the workouts file MyFreelap's web app downloads, tick the workouts, check the
+plan and sync. The page runs the same matching, writing and verifying code as the CLI, in your
+browser, and keeps your key and your workouts in that browser only; **Forget me** deletes them.
+[privacy-policy.md](privacy-policy.md) is its privacy policy.
+[GUIDE.md → The hosted app](GUIDE.md#the-hosted-app) walks through it.
+
+**Sign in with intervals.icu** needs this project's intervals.icu app registered as a public client
+(#34): until its id is set as the `INTERVALS_ICU_PUBLIC_CLIENT_ID` repository variable, the page
+links intervals.icu by API key. Signing in to MyFreelap from the page waits on a client from
+Freelap (#46): until then the page offers the saved-file import alone. Both intervals.icu and MyFreelap's API answer the page's
+cross-origin calls, so no proxy is needed (checked from the Pages origin on 2026-12-19, #48).
+
+To work on the code:
+
 ```bash
 npm install
-npm run check                     # typecheck + 657 tests (Postgres runs in-process via PGlite)
+npm run check                     # typecheck + 719 tests (Postgres runs in-process via PGlite)
 
 cp .env.example .env              # then fill it in; see Configuration below
 npm run migrate                   # apply the SQL migrations
@@ -25,8 +41,8 @@ Sign in, connect intervals.icu, upload a MyFreelap CSV export, review where it s
 The web app runs end to end against test doubles; connecting a real intervals.icu account waits on
 the OAuth app (#34, #43).
 
-**Syncing for real today is the CLI.** It needs no database and no OAuth app: a personal API key is
-enough. It reads MyFreelap's own workout data, saved from app.freelap.com (how: [GUIDE.md →
+**The CLI is the alternative to the hosted app.** It needs no database and no OAuth app: a personal
+API key is enough. It reads MyFreelap's own workout data, saved from app.freelap.com (how: [GUIDE.md →
 Getting your workouts](GUIDE.md#getting-your-workouts)), or a CSV export:
 
 ```bash
@@ -94,6 +110,7 @@ What lands on the activity:
 | Jobs | [src/jobs/](src/jobs/) | Postgres queue (`skip locked`), per-athlete round-robin worker, scheduler for recurring jobs, nightly MyFreelap canary against a dedicated test account |
 | Web | [src/web/](src/web/) | Server-rendered UI and JSON endpoints: connect, import, review with offset slider, sync, verify, audit, webhooks |
 | CLI | [src/cli/](src/cli/) | The API-key path, with no database |
+| Hosted app | [src/browser/](src/browser/), [scripts/build-pages.ts](scripts/build-pages.ts) | The GitHub Pages app: the same use cases in the athlete's browser, with IndexedDB storage, PKCE sign-in to MyFreelap and a browser SHA-256 standing in for `node:crypto` |
 
 The canonical model is [SprintSession](src/domain/sprint-session.ts), exactly as in the design doc.
 Both ingestion adapters produce the same one for the same session — that equality is
@@ -185,12 +202,15 @@ npx vitest        # watch
 | Acceptance | [test/acceptance/](test/acceptance/) | Use cases against an in-memory intervals.icu: create-new, attach, offset nudge, idempotent re-sync, drift, ownership refusal, and the same flow on Postgres |
 | Unit | [test/unit/](test/unit/) | Dialect sniffing, column mapping, timezone maths, timeline, FIT codec, matcher, description block, envelope encryption, OAuth, queue, canary, CLI |
 | Contract | [test/contract/](test/contract/) | The HTTP client's wire shapes, auth, backoff and reconnect on a rejected token; and one storage contract run against **both** the in-memory and Postgres repositories |
-| End-to-end | [test/e2e/](test/e2e/) | The CLI and the whole web app over real HTTP against a [server speaking intervals.icu's shapes](test/support/fake-intervals-icu-server.ts), with real Postgres and a real job queue |
+| End-to-end | [test/e2e/](test/e2e/) | The CLI and the whole web app over real HTTP against a [server speaking intervals.icu's shapes](test/support/fake-intervals-icu-server.ts), with real Postgres and a real job queue; and the built Pages app driven in headless Chromium against that server and a [fake MyFreelap](test/support/fake-myfreelap-server.ts) |
 
 Three things keep the doubles honest: the fake **decodes every uploaded FIT file** rather than
 trusting it; the e2e suites run over real sockets; and the Postgres tests apply **the project's own
 migrations** to a real Postgres compiled to WebAssembly, so the schema under test is the schema
 that ships. An opt-in run against a real server needs only `DATABASE_URL` and `npm run migrate`.
+
+The Pages journey needs Chromium: run `npx playwright install chromium` once (CI does). Without it
+the suite fails and says so rather than skipping.
 
 CI runs `npm run check` on every push and pull request (Node 20 and 22). It must pass before merge.
 
@@ -222,13 +242,15 @@ CI runs `npm run check` on every push and pull request (Node 20 and 22). It must
    fields and the description block in reverse order. If the rollback itself fails, the original
    error still surfaces and the ledger records `rollback: 'failed'`.
 
-7. **The `FreelapSource` port abstracts only the MyFreelap web backend, not the CSV path.** §2 of
+7. **The `FreelapSource` port abstracts only MyFreelap's backends, not the CSV path.** §2 of
    the design envisions two implementations behind one interface. In practice the CSV path is
    fundamentally different: a synchronous parse of a user-uploaded file with dialect inspection,
    column-mapping memory and fingerprinting concerns that have no equivalent on the web side.
    Forcing both behind one port would either bloat the interface with CSV-only methods or bypass it
-   for the parts that matter. The port stays as `FreelapSource` and covers only the unofficial web
-   adapter; CSV ingestion goes through `readSessions`/`inspectCsv` directly. `CsvFreelapSource`
+   for the parts that matter. The port stays as `FreelapSource` and covers MyFreelap's backends: the
+   provisional web adapter and `MyFreelapApiSource`, which reads the real workouts API for the
+   hosted app. A contract test runs one body against both. CSV ingestion goes through
+   `readSessions`/`inspectCsv` directly. `CsvFreelapSource`
    was deleted rather than leaving dead code.
 8. **No custom speed stream written (§11.2, decided 2026-09-01).** Intervals plus custom fields
    already carry the exact Freelap timings; a second speed stream would risk contaminating
@@ -242,6 +264,18 @@ CI runs `npm run check` on every push and pull request (Node 20 and 22). It must
    mitigation, but intervals.icu's interval model has no tag or free-form field to carry one
    (confirmed against its OpenAPI spec, see [docs/intervals-icu-api.md](docs/intervals-icu-api.md)),
    so this edge case is documented rather than prevented.
+10. **The hosted app signs in to intervals.icu as a public OAuth client with PKCE, not with a client
+   secret (#48 R4).** A page on GitHub Pages is public, so it cannot hold a client secret.
+   intervals.icu accepts an app flagged public that proves each code with PKCE instead (its "OAuth
+   support" forum post), and its token endpoint answers a page on another origin (probed from the
+   Pages origin on 2026-12-19), so the whole flow runs in the athlete's browser
+   ([intervals-icu-sign-in.ts](src/auth/intervals-icu-sign-in.ts)). That needs its own app,
+   registered as public with the Pages app's address as its redirect URI; the server-run web app
+   keeps its confidential app. Until it is registered (#34) the page links by the athlete's own API
+   key, as the CLI does, and keeps that as an alternative afterwards. Either credential is kept in
+   that browser's IndexedDB only, sent to intervals.icu alone, and **Forget me** deletes it, handing
+   a signed-in token back to intervals.icu first. MyFreelap signs in the same way once Freelap
+   issues a client (#46).
 
 ## Deployment
 
@@ -273,11 +307,18 @@ readiness probe: it checks database connectivity and that all migrations have be
 ## What still needs the real world
 
 - **A live MyFreelap connection.** MyFreelap's real API is captured in
-  [docs/myfreelap-api.md](docs/myfreelap-api.md) and the CLI reads its data. The web app's adapter
-  predates that capture, does not match it, and stays off (`FREELAP_WEB_ADAPTER`). Fetching for an
-  athlete needs an OAuth client from Freelap (#46).
+  [docs/myfreelap-api.md](docs/myfreelap-api.md); the CLI reads its data and the hosted app's
+  `MyFreelapApiSource` fetches it. Signing in needs an OAuth client from Freelap (#46): its id and
+  sign-in page go into the Pages build as the repository variables `FREELAP_CLIENT_ID` and
+  `FREELAP_AUTHORIZE_URL`. The server-side web app's adapter predates the capture, does not match
+  it, and stays off (`FREELAP_WEB_ADAPTER`).
+- **The intervals.icu public client for the hosted app** must be registered (intervals.icu/oauth/apply),
+  flagged public, with `https://maximumtrainer.github.io/freelap-intervals/app/` as its redirect
+  URI. Its client id goes in the `INTERVALS_ICU_PUBLIC_CLIENT_ID` repository variable; it is not a
+  secret.
 - **The intervals.icu OAuth app** must be registered with intervals.icu (name, description,
-  website, logo, privacy policy, redirect URIs). [PRIVACY.md](PRIVACY.md) is the policy to publish.
+  website, logo, privacy policy, redirect URIs). [PRIVACY.md](PRIVACY.md) is the policy to publish for the server-run web app; the hosted app's public client
+  publishes [privacy-policy.md](privacy-policy.md), which the app's footer links to.
 - **A live check of OAuth and webhooks.** The endpoints were checked against the live API (see
   [docs/intervals-icu-api.md](docs/intervals-icu-api.md)), and the OAuth token response (no refresh
   tokens) and the webhook envelope now follow it, tested against the fake. Neither can be exercised

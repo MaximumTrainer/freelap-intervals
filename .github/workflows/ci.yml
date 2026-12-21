@@ -31,6 +31,8 @@ jobs:
           cache: npm
 
       - run: npm ci
+      # The Pages journey (test/e2e/pages-journey.test.ts) drives the built app in headless Chromium.
+      - run: npx playwright install --with-deps chromium
       - run: npm run check
 
   docker:

@@ -1,0 +1,89 @@
+/* The sync app: the website's look (../site.css), plus the few controls the website has no need of. */
+
+.hero-compact { padding: 2.5rem 2rem 3rem; }
+
+.section { padding: 3rem 2rem; }
+
+.status { font-weight: 500; color: var(--c-text-secondary); }
+.status.linked { color: var(--c-green); }
+
+.link-form { display: grid; gap: 0.6rem; margin-top: 0.8rem; }
+.link-form label, .toolbar label { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--c-text-secondary); }
+.toolbar label { display: inline-grid; }
+
+input, select {
+  font: inherit;
+  color: var(--c-text);
+  background: var(--c-ground);
+  border: 1px solid var(--c-border);
+  border-radius: 4px;
+  padding: 0.45rem 0.6rem;
+}
+input:focus-visible, select:focus-visible, button:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.hint { font-size: 0.82rem; color: var(--c-text-secondary); }
+details summary { cursor: pointer; font-size: 0.85rem; color: var(--c-text-secondary); }
+
+.action {
+  font: inherit;
+  font-weight: 500;
+  font-size: 0.9rem;
+  padding: 0.6rem 1.4rem;
+  border-radius: 4px;
+  border: 1px solid var(--c-accent);
+  background: var(--c-accent);
+  color: #fff;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.action:hover { opacity: 0.9; }
+.action:disabled { opacity: 0.4; cursor: not-allowed; }
+.action-ghost { background: transparent; color: var(--c-accent); }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin: 1.2rem 0; }
+.file-drop { font-size: 0.85rem; color: var(--c-text-secondary); }
+
+.rep-table td input[type=checkbox] { width: 1.1rem; height: 1.1rem; accent-color: var(--c-accent); }
+
+.result { display: grid; gap: 1rem; }
+.result:empty { display: none; }
+.plan-card, .sync-card {
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  padding: 1.2rem 1.4rem;
+  box-shadow: 0 1px 3px var(--c-card-shadow);
+}
+.plan-card h4, .sync-card h4 { font-family: var(--f-display); font-size: 1.2rem; margin-bottom: 0.4rem; }
+.candidates, .placement, .diffs { list-style: none; font-size: 0.85rem; }
+.candidates li, .diffs li { font-family: 'SFMono-Regular', 'Consolas', monospace; white-space: pre-wrap; }
+.placement { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
+.placement li { background: var(--c-accent-glow); color: var(--c-accent); border-radius: 3px; padding: 0.1rem 0.5rem; }
+.recommendation { font-weight: 600; margin-top: 0.6rem; }
+.verified-pass { color: var(--c-green); font-weight: 600; }
+.verified-fail, .verified-partial { color: var(--c-accent); font-weight: 600; }
+
+.message {
+  max-width: var(--w-wide);
+  margin: 1.5rem auto 0;
+  padding: 0.8rem 1.2rem;
+  border-left: 3px solid var(--c-accent);
+  background: var(--c-accent-glow);
+}
+
+.link-button {
+  font: inherit;
+  font-weight: 500;
+  color: var(--c-accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* The website's cards sit an icon beside the text; here each card stacks a form. */
+.lands-card { display: block; }
+.lands-card > * + * { margin-top: 0.6rem; }

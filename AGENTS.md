@@ -79,6 +79,7 @@ and the interesting logic sits inside where it can be tested without any of it.
 | `src/jobs/` | The Postgres queue, the worker, the job handlers | app |
 | `src/web/` | Server-rendered UI and JSON endpoints | app |
 | `src/cli/` | The single-athlete, no-database path | app |
+| `src/browser/` | The GitHub Pages app: a driving adapter (`SyncPage`), its composition root (`PagesRuntime`), IndexedDB storage and a browser `node:crypto`. Built by `scripts/build-pages.ts` | app, ports |
 | `src/config.ts` | **The composition root.** The one place configuration becomes objects | everything |
 
 ### 2.3 The canonical model
@@ -105,7 +106,9 @@ port is lying.
 
 ### 2.5 Composition
 
-`buildRuntime()` in `src/config.ts` is the only place that wires concrete classes together. Nothing
+The hosted app cannot load `src/config.ts`, so the page has one composition root of its own,
+`PagesRuntime` in `src/browser/`, built from the public `PagesConfig` the Pages build bakes in.
+Otherwise `buildRuntime()` in `src/config.ts` is the only place that wires concrete classes together. Nothing
 else constructs an adapter it depends on.
 
 - **No service locators, no globals, no singletons.** Dependencies arrive through the constructor.
@@ -181,7 +184,7 @@ Start at the **outermost layer where the change is observable**, and no further 
 
 | Layer | Location | Proves | Speed |
 | --- | --- | --- | --- |
-| **End-to-end** | `test/e2e/` | The whole app over real HTTP sockets, real Postgres, real queue, against a server speaking intervals.icu's shapes | slow, few |
+| **End-to-end** | `test/e2e/` | The whole app over real HTTP sockets, real Postgres, real queue, against a server speaking intervals.icu's shapes; the built Pages app in headless Chromium (`npx playwright install chromium` once) | slow, few |
 | **Acceptance** | `test/acceptance/` | A use case through `SyncApplication` against in-memory doubles: create-new, attach, offset nudge, re-sync, drift, ownership refusal | medium |
 | **Contract** | `test/contract/` | Wire shapes and auth for the HTTP client; **one test body run against every implementation of a port** | medium |
 | **Unit** | `test/unit/` | One behaviour of one thing, no I/O | fast, many |

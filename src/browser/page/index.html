@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Sync your Freelap sprint workouts into intervals.icu from your browser: nothing to install, and your keys never leave this browser.">
+<meta name="referrer" content="no-referrer">
+<title>Sync · Freelap Sprint Sync</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏃</text></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@400;600;800&family=Work+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<div class="hero hero-compact">
+  <div class="hero-eyebrow">Sync in your browser</div>
+  <h1>Freelap <span class="arrow">&rarr;</span> intervals.icu</h1>
+  <p class="hero-sub">
+    Link your accounts, pick your workouts, check where every rep lands, and sync. Your keys and
+    workouts stay in this browser: there is no server of ours in between.
+  </p>
+  <div class="hero-links">
+    <a href="../" class="btn-ghost">About</a>
+    <a href="https://github.com/MaximumTrainer/freelap-intervals/blob/main/GUIDE.md" class="btn-ghost" target="_blank" rel="noopener">User guide</a>
+  </div>
+</div>
+
+<p id="message" class="message" role="alert" hidden></p>
+
+<div class="section">
+  <div class="section-label">1 · Link your accounts</div>
+  <div class="lands-grid">
+    <div class="lands-card">
+      <h4>intervals.icu</h4>
+      <p id="icu-status" class="status">Not linked</p>
+      <button id="sign-in-icu" type="button" class="action" hidden>Sign in with intervals.icu</button>
+      <p id="icu-sign-in-unavailable" class="hint" hidden>
+        Signing in with intervals.icu from here waits on the app's registration with intervals.icu.
+        Until then, link it with your API key.
+      </p>
+      <details id="icu-api-key-form">
+        <summary>Or use an API key</summary>
+        <form id="icu-form" class="link-form">
+          <label>Athlete id <input id="icu-athlete-id" name="athlete-id" autocomplete="off" placeholder="i12345" required></label>
+          <label>API key <input id="icu-api-key" name="api-key" type="password" autocomplete="off" required></label>
+          <p class="hint">Both are on intervals.icu under Settings, Developer Settings.</p>
+          <button id="link-icu" type="submit" class="action">Link intervals.icu</button>
+        </form>
+      </details>
+    </div>
+    <div class="lands-card">
+      <h4>MyFreelap</h4>
+      <p id="myfreelap-status" class="status">Not linked</p>
+      <button id="link-myfreelap" type="button" class="action" hidden>Sign in to MyFreelap</button>
+      <p id="myfreelap-unavailable" class="hint" hidden>
+        Signing in to MyFreelap from here needs a client Freelap has not issued yet. Drop the
+        workouts file the MyFreelap web app downloads instead.
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="section-alt">
+  <div class="section">
+    <div class="section-label">2 · Your workouts</div>
+    <div class="toolbar">
+      <button id="fetch-workouts" type="button" class="action" disabled>Fetch my workouts</button>
+      <label class="file-drop">Or drop a saved MyFreelap workouts file
+        <input id="workouts-file" type="file" accept=".json,application/json" disabled>
+      </label>
+    </div>
+    <div class="rep-table-wrap">
+      <table id="workouts" class="rep-table">
+        <thead><tr><th></th><th>When</th><th>Workout</th><th>Reps</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="toolbar">
+      <button id="plan" type="button" class="action" disabled>Plan the selected workouts</button>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">3 · Review and sync</div>
+  <div id="plan-result" class="result"></div>
+  <div class="toolbar">
+    <label>Write to <select id="target" disabled></select></label>
+    <button id="sync" type="button" class="action" disabled>Sync</button>
+  </div>
+  <div id="sync-result" class="result"></div>
+  <div class="toolbar">
+    <button id="unsync" type="button" class="action action-ghost" hidden>Take it back off</button>
+  </div>
+</div>
+
+<div class="footer">
+  <div class="footer-links">
+    <button id="forget-me" type="button" class="link-button">Forget me</button>
+    <a href="https://github.com/MaximumTrainer/freelap-intervals/blob/main/privacy-policy.md" target="_blank" rel="noopener">Privacy</a>
+    <a href="https://github.com/MaximumTrainer/freelap-intervals" target="_blank" rel="noopener">GitHub</a>
+  </div>
+  <p>Forget me deletes every key, token and workout this page keeps in your browser, and hands an intervals.icu sign-in back to intervals.icu.</p>
+</div>
+
+</body>
+</html>
