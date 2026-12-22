@@ -34,10 +34,7 @@ describe('the athlete journey through the web app', () => {
     expect(authorizeUrl.pathname).toBe('/oauth/authorize')
     expect(authorizeUrl.searchParams.get('scope')).toBe('ACTIVITY:WRITE')
 
-    const callback = await web.get(
-      `/oauth/callback?code=auth-code&state=${authorizeUrl.searchParams.get('state')}`,
-      { redirect: 'manual' },
-    )
+    const callback = await web.connectIntervalsIcu()
     expect(callback.status).toBe(302)
 
     const dashboard = await web.text('/')
@@ -71,6 +68,30 @@ describe('the athlete journey through the web app', () => {
     expect(synced).toContain('Verification: pass')
     expect(synced).toContain('a1')
     expect(icu.icu.intervalsOf('a1')).toHaveLength(6)
+  })
+
+  it('reads an export in the timezone of the browser the athlete signed in from', async () => {
+    await web.signIn('athlete@example.com', 'America/New_York')
+    await web.connectIntervalsIcu()
+
+    await web.upload('/sessions/import', csvFixture('flying-30m-semicolon.csv'))
+
+    const { rows } = await web.database.query<{ started_at: string }>(
+      "select payload->>'startedAt' as started_at from sprint_sessions",
+    )
+    expect(rows).toEqual([{ started_at: '2026-08-29T10:14:03-04:00' }])
+  })
+
+  it('falls back to the operator\'s timezone when the browser names one that does not exist', async () => {
+    await web.signIn('athlete@example.com', 'Mars/Olympus')
+    await web.connectIntervalsIcu()
+
+    await web.upload('/sessions/import', csvFixture('flying-30m-semicolon.csv'))
+
+    const { rows } = await web.database.query<{ started_at: string }>(
+      "select payload->>'startedAt' as started_at from sprint_sessions",
+    )
+    expect(rows).toEqual([{ started_at: '2026-08-29T10:14:03+01:00' }])
   })
 
   it('shows the drift when the activity is edited on intervals.icu, and repairs it on re-sync', async () => {
