@@ -31,8 +31,9 @@ sent only to intervals.icu and MyFreelap.
    linked an API key before, the page asks you to sign in instead.
 2. **Bring in your workouts.** Until Freelap issues a client for the hosted app (#46), the easiest
    way is the **Send to freelap-intervals** bookmark: drag it from the MyFreelap card to your
-   bookmarks bar once. Then sign in at [app.freelap.com](https://app.freelap.com/) as usual, open
-   your workouts, and click the bookmark. The hosted app opens in a new tab with your whole MyFreelap
+   bookmarks bar once (Ctrl+Shift+B shows the bar in Chrome and Edge). Clicking it on the hosted app
+   itself only reminds you to drag it. Then sign in at [app.freelap.com](https://app.freelap.com/) as usual, open
+   your workouts, and click the bookmark in the bar. The hosted app opens in a new tab with your whole MyFreelap
    history listed. The bookmark runs on MyFreelap's page and uses MyFreelap's own sign-in there; your
    password and sign-in never reach the hosted app, only your workouts do. Link intervals.icu in the
    hosted app first. If it says to sign in to MyFreelap, reload app.freelap.com, open your workouts,

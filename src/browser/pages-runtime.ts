@@ -108,6 +108,7 @@ export class PagesRuntime {
   /** The bookmarklet that brings workouts in from MyFreelap's own page, pointed back at this one. */
   myFreelapPassthrough(): string {
     return passthroughBookmarklet({
+      freelapOrigin: this.options.config.myfreelap.appOrigin,
       appUrl: this.options.redirectUri,
       apiBaseUrl: this.options.config.myfreelap.apiBaseUrl,
     })

@@ -59,14 +59,14 @@ export class FakeMyFreelapServer {
 
   /**
    * Signs the athlete in on the app's own page the way its sign-in library leaves things: tokens
-   * in an IndexedDB store, under keys of its own. Only the access token opens the API; the id
-   * token beside it is refused, as a token of the wrong kind would be.
+   * in an IndexedDB store, under keys of its own. Only the id token opens the API; the access
+   * token beside it is refused, as MyFreelap's API was seen to do on 2026-12-22.
    */
   async signInOnItsOwnPage(page: Page): Promise<void> {
     this.issued += 1
-    const accessToken = `${jwtPart({ alg: 'RS256' })}.${jwtPart({ token_use: 'access', n: this.issued })}.c2lnbmF0dXJl`
-    this.accessTokens.add(accessToken)
-    const idToken = `${jwtPart({ alg: 'RS256' })}.${jwtPart({ token_use: 'id' })}.c2lnbmF0dXJl`
+    const accessToken = `${jwtPart({ alg: 'RS256' })}.${jwtPart({ token_use: 'access' })}.c2lnbmF0dXJl`
+    const idToken = `${jwtPart({ alg: 'RS256' })}.${jwtPart({ token_use: 'id', n: this.issued })}.c2lnbmF0dXJl`
+    this.accessTokens.add(idToken)
 
     await page.evaluate(async (tokens) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {

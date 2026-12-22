@@ -195,7 +195,8 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
     await anotherPage.evaluate(decodeURIComponent(bookmarklet.replace(/^javascript:/, '')))
 
     expect(said).toEqual([
-      `This bookmark works on MyFreelap's own page. Open ${new URL(myfreelap.appUrl).origin}, sign in, then click it there.`,
+      `This bookmark works on MyFreelap's own page. Open ${new URL(myfreelap.appUrl).origin}, sign in, `
+      + 'then click it there.',
     ])
     expect(opened).toEqual([])
   })

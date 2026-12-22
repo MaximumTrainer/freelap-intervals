@@ -82,14 +82,21 @@ on app.freelap.com (`src/browser/myfreelap-passthrough.ts`, README decision 11).
 MyFreelap's page: it collects every token-shaped value in that page's local storage, session storage
 and IndexedDB, asks `GET /v1/workouts?modifiedSince=1970-01-01T00:00:00.000Z` with each until one is
 accepted, opens the hosted app and hands it only the response body, by `postMessage` to the app's
-origin. The app accepts it only from `https://app.freelap.com` and the tab that opened it.
+origin. The app accepts it only from `https://app.freelap.com` and the tab that opened it. On any
+other page the bookmarklet reads nothing and only says to open app.freelap.com, and clicked on the
+hosted app itself it says to drag it to the bookmarks bar.
 
 Probed on 2026-12-21, signed out: app.freelap.com is a Flutter web app. Its sign-in library is
 Amplify's Cognito plugin, which keeps its store in the IndexedDB database
 `com.amplify.awsCognitoAuthPlugin` (only a `version` key while signed out); `freelap_db` holds the
-app's own SQLite blocks. Where the tokens go once signed in, and which of them (access or id) the
-API accepts, was not seen: trying every token-shaped value is what keeps the bookmarklet from
-depending on it. The first signed-in run is the real test.
+app's own SQLite blocks.
+
+Run on 2026-12-22, signed in, with the deployed bookmarklet: that database's `default.store` holds
+the access and id tokens as plain strings, and the local storage key `flutter._sessionId` holds an
+id token as JSON. `GET /v1/workouts` refuses the access token (`401`) and accepts the id token
+(`200`). The handover reached the hosted app and all 12 workouts were listed. Trying every
+token-shaped value keeps the bookmarklet from depending on any of this. MyFreelap's page can show
+its login form on a fresh load while the stored sign-in still works, and so does the bookmarklet.
 
 ## What still stands in the way of a live adapter
 

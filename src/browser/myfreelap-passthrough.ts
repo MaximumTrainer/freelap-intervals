@@ -5,8 +5,9 @@
  * workouts to this page: no password, token or cookie ever reaches it.
  */
 
-/** Where the bookmarklet sends the athlete's workouts, and which API it reads them from. */
+/** Where the bookmarklet may run, where it sends the workouts, and which API it reads them from. */
 export interface PassthroughTarget {
+  readonly freelapOrigin: string
   readonly appUrl: string
   readonly apiBaseUrl: string
 }
@@ -34,7 +35,11 @@ export const WORKOUTS_HANDED_OVER = 'freelap-intervals/myfreelap-workouts'
  * module, and the message names are spelled out inside them.
  */
 export function passthroughBookmarklet(target: PassthroughTarget): string {
-  const where = JSON.stringify({ appUrl: target.appUrl, apiBaseUrl: target.apiBaseUrl })
+  const where = JSON.stringify({
+    freelapOrigin: target.freelapOrigin,
+    appUrl: target.appUrl,
+    apiBaseUrl: target.apiBaseUrl,
+  })
   const pieces = `{ whenReady: ${whenReady.toString()}, tokensOnThisPage: ${tokensOnThisPage.toString()}, `
     + `workoutsWithAnyOf: ${workoutsWithAnyOf.toString()} }`
 
@@ -67,11 +72,17 @@ interface BookmarkletPieces {
 }
 
 /**
- * The bookmarklet itself, run on MyFreelap's page. It opens this page at once, while the click
- * still counts as the athlete's, then reads the workouts with MyFreelap's own sign-in and hands
- * them over once this page says it is listening.
+ * The bookmarklet itself, run on MyFreelap's page. A bookmark can be clicked on any page, and any
+ * other page's tokens are not MyFreelap's to be sent, so elsewhere it only says where to go. On
+ * MyFreelap's it opens this page at once, while the click still counts as the athlete's, then reads
+ * the workouts with MyFreelap's own sign-in and hands them over once this page says it is listening.
  */
 async function sendMyFreelapWorkouts(target: PassthroughTarget, pieces: BookmarkletPieces): Promise<void> {
+  if (window.location.origin !== target.freelapOrigin) {
+    window.alert(`This bookmark works on MyFreelap's own page. Open ${target.freelapOrigin}, sign in, `
+      + 'then click it there.')
+    return
+  }
   const appOrigin = new URL(target.appUrl).origin
   const app = window.open(target.appUrl, 'freelap-intervals')
   if (!app) {

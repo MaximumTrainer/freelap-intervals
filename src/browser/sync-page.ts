@@ -25,6 +25,9 @@ export interface SyncPageOptions {
 const RECENT_DAYS = 90
 const DAY_MS = 86_400_000
 
+const DRAG_THE_BOOKMARK = 'That is a bookmark, not a button for this page. Drag it to your bookmarks bar '
+  + '(Ctrl+Shift+B shows the bar), then click it there while you are on app.freelap.com, signed in.'
+
 /**
  * The hosted app's one page: a driving adapter, like the CLI. It reads what the athlete asks for
  * off the page, hands it to `SyncApplication`, and shows the answer. Nothing here decides
@@ -52,6 +55,7 @@ export class SyncPage {
   private listen(): void {
     this.on('#sign-in-icu', 'click', () => this.beginIntervalsIcuSignIn())
     this.on('#link-myfreelap', 'click', () => this.beginMyFreelapSignIn())
+    this.on('#myfreelap-passthrough', 'click', (event) => this.explainTheBookmark(event))
     this.on('#fetch-workouts', 'click', () => this.fetchWorkouts())
     this.on('#workouts-file', 'change', () => this.readWorkoutsFile())
     this.on('#plan', 'click', () => this.planSelected())
@@ -79,6 +83,12 @@ export class SyncPage {
   private async importHandedOver(workouts: string): Promise<void> {
     await (await this.requireIntervalsIcu()).app.importMyFreelapWorkouts(workouts)
     await this.showWorkouts()
+  }
+
+  /** The bookmark is a link, so it looks clickable here, where MyFreelap's sign-in is out of reach. */
+  private async explainTheBookmark(event: Event): Promise<void> {
+    event.preventDefault()
+    this.showMessage(DRAG_THE_BOOKMARK)
   }
 
   private async beginIntervalsIcuSignIn(): Promise<void> {
