@@ -26,6 +26,8 @@ export class FakeIntervalsIcuServer {
   private accessWithdrawn = false
   private answersBrowsers = false
   private readonly challenges = new Map<string, string>()
+  private readonly scopesByCode = new Map<string, string>()
+  private readonly scopesByToken = new Map<string, string>()
   /** How many codes were exchanged by a public client proving its PKCE verifier, with no secret. */
   pkceExchanges = 0
   /** How many times an app asked to be disconnected through `DELETE /api/v1/disconnect-app`. */
@@ -84,6 +86,7 @@ export class FakeIntervalsIcuServer {
     const back = new URL(url.searchParams.get('redirect_uri') ?? '')
     const code = `code-${this.challenges.size + 1}`
     this.challenges.set(code, url.searchParams.get('code_challenge') ?? '')
+    this.scopesByCode.set(code, url.searchParams.get('scope') ?? '')
     back.searchParams.set('code', code)
     back.searchParams.set('state', url.searchParams.get('state') ?? '')
 
@@ -104,7 +107,9 @@ export class FakeIntervalsIcuServer {
       }
       this.challenges.delete(form.get('code') ?? '')
       this.pkceExchanges += 1
-      return send(response, 200, this.issueTokens())
+      const tokens = this.issueTokens()
+      this.scopesByToken.set(tokens.access_token, this.scopesByCode.get(form.get('code') ?? '') ?? '')
+      return send(response, 200, tokens)
     }
     if (!form.get('client_secret')) return send(response, 404, { error: 'Client and/or secret not found' })
 
@@ -116,7 +121,7 @@ export class FakeIntervalsIcuServer {
    * an access token that never expires, no refresh token, the athlete as an object, and the
    * scopes comma-separated.
    */
-  private issueTokens(): unknown {
+  private issueTokens(): { readonly access_token: string; readonly [field: string]: unknown } {
     this.tokensIssued += 1
 
     return {
@@ -125,6 +130,18 @@ export class FakeIntervalsIcuServer {
       scope: 'ACTIVITY:WRITE',
       athlete: { id: this.icu.athleteId, name: 'Test Athlete' },
     }
+  }
+
+  /**
+   * intervals.icu gives a token the scopes its sign-in asked for, and the athlete record needs
+   * SETTINGS:READ. Held to it are the tokens whose sign-in the fake saw: the hosted app's. The
+   * server suites exchange a code they never authorized, so their tokens are not checked (#53).
+   */
+  private lacksSettingsScope(request: IncomingMessage): boolean {
+    const token = (request.headers.authorization ?? '').replace(/^Bearer /, '')
+    const scopes = this.scopesByToken.get(token)
+
+    return scopes !== undefined && !scopes.split(',').includes('SETTINGS:READ')
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -146,6 +163,10 @@ export class FakeIntervalsIcuServer {
         this.appsDisconnected += 1
         this.accessWithdrawn = true
         return send(response, 200, {})
+      }
+
+      if (this.lacksSettingsScope(request) && /^\/api\/v1\/athlete\/[^/]+$/.test(url.pathname)) {
+        return send(response, 403, { status: 403, error: 'Access denied (SETTINGS:READ scope required)' })
       }
 
       const body = await readBody(request)

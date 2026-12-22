@@ -88,7 +88,7 @@ export async function aHeadlessBrowser(): Promise<Browser> {
 
 /** A fresh tab with storage of its own, as a first visit would have. */
 export async function aFreshPage(browser: Browser): Promise<Page> {
-  const context = await browser.newContext()
+  const context = await browser.newContext({ timezoneId: 'Europe/London' })
   // The site's web fonts come from Google; the tests never leave the machine.
   await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
 

@@ -37,7 +37,8 @@ The page sends your data to exactly two places, over TLS, and only when you act:
 | intervals.icu | Your sign-in token, and the intervals, fields and description block the sync writes | To read your activities and write your workouts to them |
 | MyFreelap (`api.prod.freelap.com`) | Your MyFreelap sign-in token | To fetch your own workouts, only if you sign in to MyFreelap from the page. With the bookmark, it is MyFreelap's own page that sends its sign-in to MyFreelap, not this one |
 
-Nothing runs in the background. The page never fetches or writes while you are not using it.
+The page reads your computer's timezone to put each workout on the right day; it is not sent
+anywhere. Nothing runs in the background. The page never fetches or writes while you are not using it.
 
 ## What is not stored, and what your browser keeps
 

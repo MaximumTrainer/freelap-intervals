@@ -20,6 +20,11 @@ export interface PagesRuntimeOptions {
   /** This page's own address, where MyFreelap sends the athlete back after signing in. */
   readonly redirectUri: string
   readonly now: () => Date
+  /**
+   * The athlete's timezone, from their browser. intervals.icu keeps one too, but reading it needs
+   * SETTINGS:READ, a scope the page does not ask for (#53).
+   */
+  readonly timezone: string
   readonly openDatabase?: () => Promise<BrowserDatabase>
 }
 
@@ -65,6 +70,7 @@ export class PagesRuntime {
       ledger: new IndexedDbSyncLedger(database),
       sessions: new IndexedDbSessionRepository(database),
       athleteId: link.athleteId,
+      timezone: this.options.timezone,
       now: this.options.now,
     })
 
@@ -105,6 +111,10 @@ export class PagesRuntime {
       appUrl: this.options.redirectUri,
       apiBaseUrl: this.options.config.myfreelap.apiBaseUrl,
     })
+  }
+
+  timezone(): string {
+    return this.options.timezone
   }
 
   myFreelapAppOrigin(): string {
