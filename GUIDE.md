@@ -49,6 +49,9 @@ sent only to intervals.icu and MyFreelap.
 5. **Take it back off.** **Take it back off** removes the Freelap intervals and block from that
    activity and leaves your own intervals and notes as they were.
 
+The page reads times in your computer's timezone, so workouts land on the right day as long as
+your computer is set to the timezone you trained in. It does not read your intervals.icu settings.
+
 **Forget me**, at the foot of the page, deletes everything the page keeps in this browser: your
 intervals.icu sign-in, your MyFreelap tokens, your workouts and the record of what was
 synced where. A sign-in is handed back to intervals.icu first, so the app leaves your intervals.icu

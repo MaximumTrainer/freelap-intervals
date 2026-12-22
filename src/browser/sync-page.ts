@@ -132,8 +132,7 @@ export class SyncPage {
 
   private async fetchWorkouts(): Promise<void> {
     const linked = await this.requireIntervalsIcu()
-    const timezone = (await linked.icu.athlete(linked.link.athleteId)).timezone
-    const source = await this.options.runtime.myFreelapSource(timezone)
+    const source = await this.options.runtime.myFreelapSource(this.options.runtime.timezone())
     const today = this.options.now()
 
     await linked.app.importFrom(source, {

@@ -121,7 +121,7 @@ export class FakeIntervalsIcuServer {
    * an access token that never expires, no refresh token, the athlete as an object, and the
    * scopes comma-separated.
    */
-  private issueTokens(): { readonly access_token: string } {
+  private issueTokens(): { readonly access_token: string; readonly [field: string]: unknown } {
     this.tokensIssued += 1
 
     return {
@@ -337,4 +337,3 @@ function send(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { 'content-type': 'application/json' })
   response.end(JSON.stringify(body ?? {}))
 }
-

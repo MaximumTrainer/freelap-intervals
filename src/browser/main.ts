@@ -11,7 +11,12 @@ const now = (): Date => new Date()
 
 void new SyncPage({
   document,
-  runtime: new PagesRuntime({ config: PAGES_CONFIG, redirectUri: thisPage, now }),
+  runtime: new PagesRuntime({
+    config: PAGES_CONFIG,
+    redirectUri: thisPage,
+    now,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  }),
   address: window.location.href,
   navigate: (url) => window.location.assign(url),
   replaceAddress: (url) => window.history.replaceState(null, '', url),

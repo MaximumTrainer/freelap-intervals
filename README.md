@@ -276,7 +276,9 @@ CI runs `npm run check` on every push and pull request (Node 20 and 22). It must
    CLI still uses, so the page never holds a credential that reaches all of an athlete's account. The
    token is kept in that browser's IndexedDB only, sent to intervals.icu alone, and **Forget me**
    hands it back to intervals.icu and deletes it. MyFreelap signs in the same way once Freelap
-   issues a client (#46).
+   issues a client (#46). The page takes the athlete's timezone from their browser, not from
+   intervals.icu: reading the athlete record needs `SETTINGS:READ`, which the page does not ask
+   for. The server web app still reads it, and so cannot work on `ACTIVITY:WRITE` alone (#53).
 11. **Until Freelap issues a client, MyFreelap workouts arrive by passthrough from MyFreelap's own
    page, not by a password, a pasted token or a proxy (#46).** The athlete drags a bookmarklet from
    the hosted app to their bookmarks bar and clicks it on app.freelap.com while signed in. It runs
