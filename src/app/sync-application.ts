@@ -34,7 +34,10 @@ export interface SyncApplicationOptions {
   readonly icu: IntervalsIcuClient
   readonly ledger: SyncLedger
   readonly athleteId: string
-  /** Falls back to the timezone intervals.icu holds for the athlete. */
+  /**
+   * Falls back to the timezone intervals.icu holds for the athlete, which only an API key or a token
+   * with SETTINGS:READ may read: an app signed in with ACTIVITY:WRITE must give one.
+   */
   readonly timezone?: string
   readonly sessions?: SessionRepository
   readonly csv?: CsvImportOptions

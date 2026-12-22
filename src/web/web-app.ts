@@ -8,6 +8,7 @@ import type { AuditLog } from '~/audit/audit-log'
 import type { OAuthClient } from '~/auth/oauth-client'
 import { ReconnectRequiredError } from '~/auth/oauth-client'
 import type { OAuthStateStore } from '~/auth/oauth-state-store'
+import { isTimezone } from '~/domain/zoned-time'
 import { AdapterDegradedError } from '~/ingest/freelap-source'
 import type { ColumnMappingStore } from '~/ingest/csv/column-mapping-store'
 import type { FeatureFlags } from '~/ingest/freelap-sources'
@@ -154,6 +155,9 @@ export function buildRouter(): Router<RequestContext> {
     if (!email) return html(signInPage(context.csrfToken), 400)
 
     const user = await context.deps.users.findOrCreateByEmail(email)
+    const timezone = context.body.field('timezone') ?? ''
+    if (isTimezone(timezone)) await context.deps.users.rememberTimezone(user.id, timezone)
+
     const sessionId = await context.deps.sessions.create(user.id)
     const nowMs = context.deps.now().getTime()
 

@@ -45,7 +45,11 @@ export interface RunningWebApp {
   readonly database: Database
   readonly queue: PgJobQueue
   readonly handlers: Record<string, JobHandler>
-  signIn(email: string): Promise<void>
+  readonly baseUrl: string
+  /** Signs in as a browser set to `timezone` would. */
+  signIn(email: string, timezone?: string): Promise<void>
+  /** Goes through intervals.icu's own sign-in page and back, as the athlete's browser does. */
+  connectIntervalsIcu(): Promise<Response>
   signInAndConnect(email: string): Promise<void>
   get(path: string, init?: RequestInit): Promise<Response>
   text(path: string): Promise<string>
@@ -66,6 +70,7 @@ export interface RunningWebApp {
 export async function startTestWebApp(options: TestWebAppOptions): Promise<RunningWebApp> {
   const database = await aTestDatabase()
   const connections = new ConnectionStore(database, new EnvelopeCipher(LocalKeyManagementService.forTesting()))
+  const users = new PgUserRepository(database)
   const workspaces = new Workspaces(database)
   const audit = new PgAuditLog(database)
   const queue = new PgJobQueue(database)
@@ -80,6 +85,7 @@ export async function startTestWebApp(options: TestWebAppOptions): Promise<Runni
   })
 
   const applications = new Applications({
+    users,
     workspaces,
     connections,
     oauth,
@@ -87,7 +93,7 @@ export async function startTestWebApp(options: TestWebAppOptions): Promise<Runni
     icuBaseUrl: options.icu.baseUrl,
     // One retry inside the client, so a test can see the queue do the retrying.
     icuRetry: { attempts: 2, baseDelayMs: 0, sleep: async () => {} },
-    csv: { timezone: 'Europe/London' },
+    defaultTimezone: 'Europe/London',
   })
 
   const testLogger = new NullLogger()
@@ -120,7 +126,7 @@ export async function startTestWebApp(options: TestWebAppOptions): Promise<Runni
 
   const server = createServer(
     createWebApp({
-      users: new PgUserRepository(database),
+      users,
       workspaces,
       applications,
       connections,
@@ -170,7 +176,7 @@ class TestWebApp implements RunningWebApp {
     readonly handlers: Record<string, JobHandler>,
   ) {}
 
-  private get baseUrl(): string {
+  get baseUrl(): string {
     const address = this.server.address()
     if (address === null || typeof address === 'string') throw new Error('The web app is not listening')
 
@@ -245,7 +251,7 @@ class TestWebApp implements RunningWebApp {
     return this.send(path, { method: 'POST', body: form, redirect: 'manual' })
   }
 
-  async signIn(email: string): Promise<void> {
+  async signIn(email: string, timezone = 'Europe/London'): Promise<void> {
     const signInPage = await this.get('/sign-in')
     const nonceCookie = signInPage.headers.get('set-cookie')
     if (nonceCookie) this.cookie = nonceCookie.split(';')[0]!
@@ -253,7 +259,7 @@ class TestWebApp implements RunningWebApp {
     const pageHtml = await signInPage.text()
     this.csrfToken = extractCsrfToken(pageHtml)
 
-    const response = await this.post('/sign-in', { email })
+    const response = await this.post('/sign-in', { email, timezone })
     const cookie = response.headers.get('set-cookie')
     if (!cookie) throw new Error(`Signing in as ${email} returned no session cookie`)
 
@@ -263,10 +269,15 @@ class TestWebApp implements RunningWebApp {
 
   async signInAndConnect(email: string): Promise<void> {
     await this.signIn(email)
+    await this.connectIntervalsIcu()
+  }
 
-    const authorize = await this.get('/connect/intervals-icu', { redirect: 'manual' })
-    const state = new URL(authorize.headers.get('location') ?? '').searchParams.get('state')
-    await this.get(`/oauth/callback?code=auth-code&state=${state}`, { redirect: 'manual' })
+  async connectIntervalsIcu(): Promise<Response> {
+    const connect = await this.get('/connect/intervals-icu', { redirect: 'manual' })
+    const approved = await fetch(connect.headers.get('location') ?? '', { redirect: 'manual' })
+    const back = new URL(approved.headers.get('location') ?? '')
+
+    return this.get(`${back.pathname}${back.search}`, { redirect: 'manual' })
   }
 
   private async refreshCsrfToken(): Promise<void> {

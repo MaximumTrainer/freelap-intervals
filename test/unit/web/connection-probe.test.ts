@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { InMemoryAuditLog } from '~/audit/audit-log'
 import type { FreelapSource, HealthReport } from '~/ingest/freelap-source'
-import type { IcuAthlete, IntervalsIcuClient } from '~/icu/intervals-icu-client'
+import type { IntervalsIcuClient } from '~/icu/intervals-icu-client'
 import { IntervalsIcuError } from '~/icu/intervals-icu-client'
 import type { AdapterHealthRecord, AdapterHealthStore } from '~/jobs/adapter-health'
 import type { ConnectionStore, IntervalsIcuConnection } from '~/security/connection-store'
@@ -12,7 +12,8 @@ function aFakeIcuClient(
   override?: Partial<IntervalsIcuClient>,
 ): IntervalsIcuClient {
   return {
-    athlete: async (id) => ({ id, name: 'Test', timezone: 'UTC' }),
+    // Refused, as intervals.icu refuses it to the ACTIVITY:WRITE token this app asks for.
+    athlete: async () => { throw new IntervalsIcuError('SETTINGS:READ scope required', 403, false) },
     listActivities: async () => [],
     getActivity: async () => { throw new Error('not stubbed') },
     updateActivity: async () => { throw new Error('not stubbed') },
@@ -97,15 +98,13 @@ function aSlowFreelapSource(delayMs: number): FreelapSource {
 
 function aSlowIcuClient(delayMs: number): IntervalsIcuClient {
   return aFakeIcuClient({
-    athlete: () => new Promise((resolve) =>
-      setTimeout(() => resolve({ id: 'i1234', name: 'Test', timezone: 'UTC' }), delayMs),
-    ),
+    listActivities: () => new Promise((resolve) => setTimeout(() => resolve([]), delayMs)),
   })
 }
 
 describe('ConnectionProbe', () => {
   describe('intervals.icu', () => {
-    it('returns connected when the athlete endpoint responds', async () => {
+    it('returns connected when intervals.icu lists the athlete\'s activities', async () => {
       const connections = aFakeConnectionStore({ icuConnection: anIcuConnection() })
       const probe = new ConnectionProbe({
         connections,
@@ -160,9 +159,9 @@ describe('ConnectionProbe', () => {
         adapterHealth: aFakeAdapterHealth(),
         audit: new InMemoryAuditLog(),
         icuClientFor: () => aFakeIcuClient({
-          athlete: async (id: string): Promise<IcuAthlete> => {
+          listActivities: async () => {
             probeCalled = true
-            return { id, name: 'Test', timezone: 'UTC' }
+            return []
           },
         }),
         freelapSourceFor: async () => null,
@@ -181,7 +180,7 @@ describe('ConnectionProbe', () => {
         adapterHealth: aFakeAdapterHealth(),
         audit: new InMemoryAuditLog(),
         icuClientFor: () => aFakeIcuClient({
-          athlete: async () => { throw new IntervalsIcuError('unauthorized', 401, false) },
+          listActivities: async () => { throw new IntervalsIcuError('unauthorized', 401, false) },
         }),
         freelapSourceFor: async () => null,
       })
@@ -220,7 +219,7 @@ describe('ConnectionProbe', () => {
         adapterHealth: aFakeAdapterHealth(),
         audit: new InMemoryAuditLog(),
         icuClientFor: () => aFakeIcuClient({
-          athlete: async () => { throw new IntervalsIcuError('server error', 500, true) },
+          listActivities: async () => { throw new IntervalsIcuError('server error', 500, true) },
         }),
         freelapSourceFor: async () => null,
       })
@@ -341,7 +340,7 @@ describe('ConnectionProbe', () => {
         adapterHealth: aFakeAdapterHealth(),
         audit: new InMemoryAuditLog(),
         icuClientFor: () => aFakeIcuClient({
-          athlete: async (id) => { probeCalls++; return { id, name: 'Test', timezone: 'UTC' } },
+          listActivities: async () => { probeCalls++; return [] },
         }),
         freelapSourceFor: async () => null,
         cacheTtlMs: 60_000,
@@ -365,7 +364,7 @@ describe('ConnectionProbe', () => {
         adapterHealth: aFakeAdapterHealth(),
         audit: new InMemoryAuditLog(),
         icuClientFor: () => aFakeIcuClient({
-          athlete: async (id) => { probeCalls++; return { id, name: 'Test', timezone: 'UTC' } },
+          listActivities: async () => { probeCalls++; return [] },
         }),
         freelapSourceFor: async () => null,
         cacheTtlMs: 60_000,
@@ -389,7 +388,7 @@ describe('ConnectionProbe', () => {
         adapterHealth: aFakeAdapterHealth(),
         audit: new InMemoryAuditLog(),
         icuClientFor: () => aFakeIcuClient({
-          athlete: async (id) => { probeCalls++; return { id, name: 'Test', timezone: 'UTC' } },
+          listActivities: async () => { probeCalls++; return [] },
         }),
         freelapSourceFor: async () => null,
         cacheTtlMs: 60_000,
@@ -412,11 +411,11 @@ describe('ConnectionProbe', () => {
         adapterHealth: aFakeAdapterHealth('active'),
         audit: new InMemoryAuditLog(),
         icuClientFor: () => aFakeIcuClient({
-          athlete: async (id) => {
+          listActivities: async () => {
             events.push('icu-start')
             await new Promise((r) => setTimeout(r, 20))
             events.push('icu-end')
-            return { id, name: 'Test', timezone: 'UTC' }
+            return []
           },
         }),
         freelapSourceFor: async () => ({

@@ -125,6 +125,7 @@ export function buildRuntime(config: Config, database: Database = new PgDatabase
 
   const cipher = new EnvelopeCipher(LocalKeyManagementService.fromEnvironment())
   const connections = new ConnectionStore(database, cipher)
+  const users = new PgUserRepository(database)
   const workspaces = new Workspaces(database)
   const audit = new PgAuditLog(database)
   const queue = new PgJobQueue(database)
@@ -139,13 +140,14 @@ export function buildRuntime(config: Config, database: Database = new PgDatabase
   const myfreelapLimiter = new InMemoryRateLimiter(config.myfreelapRateLimit)
 
   const applications = new Applications({
+    users,
     workspaces,
     connections,
     oauth,
     audit,
     icuLimiter,
     ...(config.icuBaseUrl === undefined ? {} : { icuBaseUrl: config.icuBaseUrl }),
-    csv: { timezone: config.timezone },
+    defaultTimezone: config.timezone,
   })
 
   const sources = new FreelapSources({
@@ -157,7 +159,7 @@ export function buildRuntime(config: Config, database: Database = new PgDatabase
   const canarySource = buildCanarySource(config, myfreelapLimiter)
 
   const web = buildWebDependencies(config, database, {
-    workspaces, applications, connections, oauth, audit, queue, logger, metrics, errorReporter,
+    users, workspaces, applications, connections, oauth, audit, queue, logger, metrics, errorReporter,
     adapterHealth, sources, icuLimiter,
   })
 
@@ -173,7 +175,7 @@ function buildWebDependencies(
   config: Config,
   database: Database,
   shared: {
-    workspaces: Workspaces; applications: Applications; connections: ConnectionStore
+    users: PgUserRepository; workspaces: Workspaces; applications: Applications; connections: ConnectionStore
     oauth: OAuthClient; audit: PgAuditLog; queue: PgJobQueue
     logger: Logger; metrics: MetricsRegistry; errorReporter: LoggingErrorReporter
     adapterHealth: AdapterHealthStore; sources: FreelapSources
@@ -196,7 +198,6 @@ function buildWebDependencies(
   })
 
   return {
-    users: new PgUserRepository(database),
     ...shared,
     oauthStates: new PgOAuthStateStore(database),
     directory: new PgSyncDirectory(database),

@@ -99,21 +99,24 @@ export class FakeIntervalsIcuServer {
    * verifier behind the challenge it sent. Neither is refused, as intervals.icu refuses it.
    */
   private token(form: URLSearchParams, response: ServerResponse): void {
+    const code = form.get('code') ?? ''
     const verifier = form.get('code_verifier')
-    if (verifier !== null) {
-      const challenge = this.challenges.get(form.get('code') ?? '')
-      if (!challenge || createHash('sha256').update(verifier).digest('base64url') !== challenge) {
-        return send(response, 400, { error: 'invalid_grant' })
-      }
-      this.challenges.delete(form.get('code') ?? '')
-      this.pkceExchanges += 1
-      const tokens = this.issueTokens()
-      this.scopesByToken.set(tokens.access_token, this.scopesByCode.get(form.get('code') ?? '') ?? '')
-      return send(response, 200, tokens)
+    if (verifier === null && !form.get('client_secret')) {
+      return send(response, 404, { error: 'Client and/or secret not found' })
     }
-    if (!form.get('client_secret')) return send(response, 404, { error: 'Client and/or secret not found' })
 
-    send(response, 200, this.issueTokens())
+    const scope = this.scopesByCode.get(code)
+    if (scope === undefined || (verifier !== null && !this.provesChallenge(code, verifier))) {
+      return send(response, 400, { error: 'invalid_grant' })
+    }
+    this.scopesByCode.delete(code)
+    if (verifier !== null) this.pkceExchanges += 1
+
+    send(response, 200, this.issueTokens(scope))
+  }
+
+  private provesChallenge(code: string, verifier: string): boolean {
+    return createHash('sha256').update(verifier).digest('base64url') === this.challenges.get(code)
   }
 
   /**
@@ -121,27 +124,29 @@ export class FakeIntervalsIcuServer {
    * an access token that never expires, no refresh token, the athlete as an object, and the
    * scopes comma-separated.
    */
-  private issueTokens(): { readonly access_token: string; readonly [field: string]: unknown } {
+  private issueTokens(scope: string): unknown {
     this.tokensIssued += 1
+    const accessToken = `access-${this.tokensIssued}`
+    this.scopesByToken.set(accessToken, scope)
 
     return {
       token_type: 'Bearer',
-      access_token: `access-${this.tokensIssued}`,
-      scope: 'ACTIVITY:WRITE',
+      access_token: accessToken,
+      scope,
       athlete: { id: this.icu.athleteId, name: 'Test Athlete' },
     }
   }
 
   /**
    * intervals.icu gives a token the scopes its sign-in asked for, and the athlete record needs
-   * SETTINGS:READ. Held to it are the tokens whose sign-in the fake saw: the hosted app's. The
-   * server suites exchange a code they never authorized, so their tokens are not checked (#53).
+   * SETTINGS:READ. Every bearer token is held to that; an API key reaches the whole account.
    */
   private lacksSettingsScope(request: IncomingMessage): boolean {
-    const token = (request.headers.authorization ?? '').replace(/^Bearer /, '')
-    const scopes = this.scopesByToken.get(token)
+    const authorization = request.headers.authorization ?? ''
+    if (!authorization.startsWith('Bearer ')) return false
 
-    return scopes !== undefined && !scopes.split(',').includes('SETTINGS:READ')
+    const scopes = this.scopesByToken.get(authorization.replace(/^Bearer /, '')) ?? ''
+    return !scopes.split(',').includes('SETTINGS:READ')
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {

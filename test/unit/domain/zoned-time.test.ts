@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { epochMsOfLocal, toLocalIso, toZonedIso } from '~/domain/zoned-time'
+import { epochMsOfLocal, isTimezone, toLocalIso, toZonedIso } from '~/domain/zoned-time'
 
 const tenFourteen = { year: 2026, month: 8, day: 29, hour: 10, minute: 14, second: 3 }
 
@@ -27,6 +27,14 @@ describe('toZonedIso', () => {
 
   it('rejects an unknown timezone', () => {
     expect(() => toZonedIso(tenFourteen, 'Mars/Olympus')).toThrow(/timezone/i)
+  })
+})
+
+describe('isTimezone', () => {
+  it('knows a real timezone from a made-up or missing one', () => {
+    expect(isTimezone('America/New_York')).toBe(true)
+    expect(isTimezone('Mars/Olympus')).toBe(false)
+    expect(isTimezone('')).toBe(false)
   })
 })
 
