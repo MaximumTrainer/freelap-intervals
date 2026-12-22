@@ -161,6 +161,45 @@ describe('syncing from the GitHub Pages app, in a browser, with nothing of ours 
     expect(myfreelap.authorizedWithPkce).toBe(false)
   })
 
+  it('says to drag the bookmark, rather than running it, when the athlete clicks it on this page', async () => {
+    await page.goto(site.appUrl)
+    await linkIntervalsIcu()
+    const opened: string[] = []
+    page.on('popup', (popup) => opened.push(popup.url()))
+    page.on('dialog', (dialog) => { void dialog.dismiss() })
+
+    await page.click('#myfreelap-passthrough')
+    await page.waitForSelector('#message:visible')
+
+    expect(await page.textContent('#message')).toBe(
+      'That is a bookmark, not a button for this page. Drag it to your bookmarks bar (Ctrl+Shift+B shows the bar), '
+      + 'then click it there while you are on app.freelap.com, signed in.',
+    )
+    expect(opened).toEqual([])
+  })
+
+  it('reads nothing when the bookmark is clicked on a page that is not MyFreelap\'s', async () => {
+    await page.goto(site.appUrl)
+    await page.waitForSelector('#myfreelap-passthrough[href^="javascript:"]')
+    const bookmarklet = await page.getAttribute('#myfreelap-passthrough', 'href') ?? ''
+    const anotherPage = await page.context().newPage()
+    await anotherPage.goto(site.siteUrl)
+    const opened: string[] = []
+    const said: string[] = []
+    anotherPage.on('popup', (popup) => opened.push(popup.url()))
+    anotherPage.on('dialog', (dialog) => {
+      said.push(dialog.message())
+      void dialog.dismiss()
+    })
+
+    await anotherPage.evaluate(decodeURIComponent(bookmarklet.replace(/^javascript:/, '')))
+
+    expect(said).toEqual([
+      `This bookmark works on MyFreelap's own page. Open ${new URL(myfreelap.appUrl).origin}, sign in, then click it there.`,
+    ])
+    expect(opened).toEqual([])
+  })
+
   it('takes workouts only from MyFreelap\'s own page, not from any other page that opened it', async () => {
     const strangersPage = await page.context().newPage()
     await strangersPage.goto(site.siteUrl)
