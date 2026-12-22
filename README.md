@@ -286,7 +286,8 @@ CI runs `npm run check` on every push and pull request (Node 20 and 22). It must
    token-shaped value against `/v1/workouts` (so it does not depend on the sign-in library's key
    names), reads the workouts, opens the hosted app and hands over only the workouts with
    `postMessage`. The app accepts them only from MyFreelap's origin and the tab that opened it
-   ([myfreelap-passthrough.ts](src/browser/myfreelap-passthrough.ts)). No credential reaches the
+   ([myfreelap-passthrough.ts](src/browser/myfreelap-passthrough.ts)). Clicked on any other page, the
+   bookmarklet reads nothing and says where to go. No credential reaches the
    hosted app, nothing runs unless the athlete clicks, and the token is used only by MyFreelap's own
    page for MyFreelap's own API. A password exchange would put the athlete's MyFreelap password in
    our page, and a pasted token expires and opens the whole account.
@@ -322,9 +323,8 @@ readiness probe: it checks database connectivity and that all migrations have be
 
 - **A live MyFreelap connection.** MyFreelap's real API is captured in
   [docs/myfreelap-api.md](docs/myfreelap-api.md); the CLI reads its data and the hosted app's
-  `MyFreelapApiSource` fetches it. The bookmarklet passthrough (decision 11) was tested against a
-  fake MyFreelap page only: where app.freelap.com keeps its sign-in was probed signed out
-  (2026-12-21), and the first real run is the athlete's. Signing in needs an OAuth client from Freelap (#46): its id and
+  `MyFreelapApiSource` fetches it. The bookmarklet passthrough (decision 11) was run on a real
+  signed-in MyFreelap page on 2026-12-22 and listed the athlete's workouts. Signing in needs an OAuth client from Freelap (#46): its id and
   sign-in page go into the Pages build as the repository variables `FREELAP_CLIENT_ID` and
   `FREELAP_AUTHORIZE_URL`. The server-side web app's adapter predates the capture, does not match
   it, and stays off (`FREELAP_WEB_ADAPTER`).

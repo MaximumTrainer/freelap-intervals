@@ -34,13 +34,15 @@ describe('workouts handed over by the bookmarklet on MyFreelap\'s own page', () 
 describe('the bookmarklet the athlete drags to their bookmarks bar', () => {
   it('is a javascript: link that names this page and MyFreelap\'s API, and carries nothing secret', () => {
     const bookmarklet = passthroughBookmarklet({
+      freelapOrigin: 'https://app.freelap.com',
       appUrl: 'https://maximumtrainer.github.io/freelap-intervals/app/',
       apiBaseUrl: 'https://api.prod.freelap.com',
     })
 
     expect(bookmarklet).toMatch(/^javascript:/)
     expect(decodeURIComponent(bookmarklet)).toContain(
-      '{"appUrl":"https://maximumtrainer.github.io/freelap-intervals/app/","apiBaseUrl":"https://api.prod.freelap.com"}',
+      '{"freelapOrigin":"https://app.freelap.com","appUrl":"https://maximumtrainer.github.io/freelap-intervals/app/",'
+      + '"apiBaseUrl":"https://api.prod.freelap.com"}',
     )
   })
 })
