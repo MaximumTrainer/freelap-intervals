@@ -1,5 +1,6 @@
 import type { AuditLog } from '~/audit/audit-log'
 import { ReconnectRequiredError } from '~/auth/oauth-client'
+import { toLocalIso } from '~/domain/zoned-time'
 import type { FreelapSource } from '~/ingest/freelap-source'
 import type { IntervalsIcuClient } from '~/icu/intervals-icu-client'
 import { IntervalsIcuError } from '~/icu/intervals-icu-client'
@@ -107,7 +108,12 @@ export class ConnectionProbe {
   ): Promise<IcuConnectionStatus> {
     try {
       const client = this.options.icuClientFor(userId, connection.athleteId)
-      await withTimeout(client.athlete(connection.athleteId), this.timeoutMs)
+      const today = toLocalIso(this.now(), 'UTC').slice(0, 10)
+      // Not the athlete record: that needs SETTINGS:READ, and this app asks for ACTIVITY:WRITE alone.
+      await withTimeout(
+        client.listActivities(connection.athleteId, { oldest: today, newest: today }),
+        this.timeoutMs,
+      )
 
       await this.options.connections.markStatus(userId, 'intervals_icu', 'active')
       await this.auditProbe(userId, { target: 'intervals.icu', outcome: 'ok', statusCode: 200 })

@@ -28,6 +28,15 @@ export function offsetMinutesAt(instantMs: number, timeZone: string): number {
   return Math.round((asIfUtc - instantMs) / MINUTE_MS)
 }
 
+/** Whether a name given from outside, such as by a browser, is a timezone the rest of this file can use. */
+export function isTimezone(name: string): boolean {
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: name }).resolvedOptions().timeZone !== ''
+  } catch {
+    return false
+  }
+}
+
 function partsInZone(instantMs: number, timeZone: string): LocalDateTime {
   const parts = formatterFor(timeZone).formatToParts(new Date(instantMs))
   const valueOf = (type: Intl.DateTimeFormatPartTypes): number =>

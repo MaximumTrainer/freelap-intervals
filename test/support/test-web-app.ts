@@ -70,6 +70,7 @@ export interface RunningWebApp {
 export async function startTestWebApp(options: TestWebAppOptions): Promise<RunningWebApp> {
   const database = await aTestDatabase()
   const connections = new ConnectionStore(database, new EnvelopeCipher(LocalKeyManagementService.forTesting()))
+  const users = new PgUserRepository(database)
   const workspaces = new Workspaces(database)
   const audit = new PgAuditLog(database)
   const queue = new PgJobQueue(database)
@@ -84,6 +85,7 @@ export async function startTestWebApp(options: TestWebAppOptions): Promise<Runni
   })
 
   const applications = new Applications({
+    users,
     workspaces,
     connections,
     oauth,
@@ -91,7 +93,7 @@ export async function startTestWebApp(options: TestWebAppOptions): Promise<Runni
     icuBaseUrl: options.icu.baseUrl,
     // One retry inside the client, so a test can see the queue do the retrying.
     icuRetry: { attempts: 2, baseDelayMs: 0, sleep: async () => {} },
-    csv: { timezone: 'Europe/London' },
+    defaultTimezone: 'Europe/London',
   })
 
   const testLogger = new NullLogger()
@@ -124,7 +126,7 @@ export async function startTestWebApp(options: TestWebAppOptions): Promise<Runni
 
   const server = createServer(
     createWebApp({
-      users: new PgUserRepository(database),
+      users,
       workspaces,
       applications,
       connections,

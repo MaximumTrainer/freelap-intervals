@@ -5,15 +5,16 @@ import type { AuditLog } from '~/audit/audit-log'
 import { AuditedIntervalsIcuClient } from '~/icu/audited-intervals-icu-client'
 import type { RetryPolicy } from '~/icu/http-intervals-icu-client'
 import { HttpIntervalsIcuClient } from '~/icu/http-intervals-icu-client'
-import type { CsvImportOptions } from '~/ingest/csv/csv-adapter'
 import type { OutboundRateLimiter } from '~/outbound-rate-limiter'
 import type { ConnectionStore } from '~/security/connection-store'
 import { FREELAP_CUSTOM_FIELDS } from '~/write/custom-fields'
 
 import { SyncApplication } from './sync-application'
+import type { UserRepository } from './user-repository'
 import type { Workspaces } from './workspaces'
 
 export interface ApplicationsOptions {
+  readonly users: UserRepository
   readonly workspaces: Workspaces
   readonly connections: ConnectionStore
   readonly oauth: OAuthClient
@@ -22,7 +23,11 @@ export interface ApplicationsOptions {
   readonly icuRetry?: RetryPolicy
   readonly icuLimiter?: OutboundRateLimiter
   readonly fetch?: typeof fetch
-  readonly csv?: CsvImportOptions
+  /**
+   * For an athlete whose browser never named its timezone. intervals.icu's own record is no
+   * fallback: reading it needs SETTINGS:READ, a scope this app does not ask for.
+   */
+  readonly defaultTimezone: string
   readonly now?: () => Date
 }
 
@@ -37,6 +42,7 @@ export class Applications {
     const connection = await this.options.connections.findIntervalsIcu(userId)
     if (!connection) throw new ReconnectRequiredError('this athlete has not connected intervals.icu')
 
+    const user = await this.options.users.find(userId)
     const workspace = this.options.workspaces.forUser(userId)
     const credentials = new OAuthCredentialSource({
       userId,
@@ -64,7 +70,7 @@ export class Applications {
       ledger: workspace.ledger,
       sessions: workspace.sessions,
       athleteId: connection.athleteId,
-      ...(this.options.csv ? { csv: this.options.csv } : {}),
+      timezone: user?.timezone ?? this.options.defaultTimezone,
       ...(this.options.now ? { now: this.options.now } : {}),
     })
   }

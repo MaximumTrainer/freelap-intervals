@@ -7,7 +7,7 @@ intervals, summary custom fields and a human-readable rep table — then reads t
 reports every way it differs from what was intended.
 
 All six phases of [the design](freelap-intervals-icu-integration-design.md) are built: foundations,
-ingestion, match & write, verify & re-sync, and hardening. 726 tests, no Docker needed to run them.
+ingestion, match & write, verify & re-sync, and hardening. 732 tests, no Docker needed to run them.
 
 ## Quick start
 
@@ -30,7 +30,7 @@ To work on the code:
 
 ```bash
 npm install
-npm run check                     # typecheck + 726 tests (Postgres runs in-process via PGlite)
+npm run check                     # typecheck + 732 tests (Postgres runs in-process via PGlite)
 
 cp .env.example .env              # then fill it in; see Configuration below
 npm run migrate                   # apply the SQL migrations
@@ -278,7 +278,9 @@ CI runs `npm run check` on every push and pull request (Node 20 and 22). It must
    hands it back to intervals.icu and deletes it. MyFreelap signs in the same way once Freelap
    issues a client (#46). The page takes the athlete's timezone from their browser, not from
    intervals.icu: reading the athlete record needs `SETTINGS:READ`, which the page does not ask
-   for. The server web app still reads it, and so cannot work on `ACTIVITY:WRITE` alone (#53).
+   for. The server web app asks for the same single scope, so it works the same way: the sign-in
+   form sends the browser's timezone, which is kept with the account, and `FREELAP_TIMEZONE` stands
+   in for a browser that sends none (#53). Only the CLI, whose API key may, reads the athlete record.
 11. **Until Freelap issues a client, MyFreelap workouts arrive by passthrough from MyFreelap's own
    page, not by a password, a pasted token or a proxy (#46).** The athlete drags a bookmarklet from
    the hosted app to their bookmarks bar and clicks it on app.freelap.com while signed in. It runs

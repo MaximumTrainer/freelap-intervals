@@ -48,15 +48,22 @@ export function page(title: string, body: string, chrome?: PageChrome): string {
 <body><nav><a href="/">Sessions</a><a href="/audit">Activity log</a>${signOut}</nav><h1>${escape(title)}</h1>${body}</body></html>`
 }
 
+/** Fills the sign-in form's timezone from the browser, so each session lands on the athlete's own day. */
+const TIMEZONE_SCRIPT = `<script>
+  document.querySelector('input[name=timezone]').value = Intl.DateTimeFormat().resolvedOptions().timeZone
+</script>`
+
 export function signInPage(csrfToken: string): string {
   return page(
     'Sign in',
     `<form method="post" action="/sign-in" class="card">
        <input type="hidden" name="_csrf" value="${escape(csrfToken)}">
+       <input type="hidden" name="timezone" value="">
        <p>Sign in to sync your Freelap sessions.</p>
        <label>Email <input name="email" type="email" required></label>
        <input type="submit" value="Sign in">
-     </form>`,
+     </form>
+     ${TIMEZONE_SCRIPT}`,
   )
 }
 
@@ -396,6 +403,7 @@ export function privacyPage(): string {
      <h2>What we hold</h2>
      <ul>
        <li>Your email address, to sign you in.</li>
+       <li>Your browser's timezone, to put each session on the right day.</li>
        <li>Your intervals.icu tokens, to write sessions on your behalf.</li>
        <li>Your MyFreelap login (optional), to fetch sessions for you.</li>
        <li>Sprint sessions you import and a record of where each was written.</li>

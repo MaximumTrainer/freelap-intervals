@@ -50,6 +50,7 @@ describe('loadMigrations', () => {
       '004_rate_limiter',
       '005_queue_key',
       '006_scheduler',
+      '007_user_timezone',
     ])
     expect(migrations[0]?.sql).toContain('create table users')
     expect(migrations[1]?.sql).toContain('create table sessions')
